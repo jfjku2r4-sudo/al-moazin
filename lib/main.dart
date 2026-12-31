@@ -80,7 +80,7 @@ Future<void> save(String k, Object v) async {
 void open(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
 void toast(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s)));
 Future<void> link(String u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
-Widget icon(String n, [double s = 40]) => Image.asset('assets/i/$n.png', width: s, height: s);
+Widget icon(String n, [double s = 40]) => Image.asset('assets/I/$n.png', width: s, height: s);
 Widget page(String title, Widget body) => Scaffold(appBar: AppBar(title: Text(title)), body: body);
 Widget card(Widget child) => Card(color: Colors.white, margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: child);
 
@@ -405,3 +405,4 @@ class Settings extends StatelessWidget {
     const Padding(padding: EdgeInsets.all(20), child: Text('الإصدار $version', textAlign: TextAlign.center)),
   ]));
 }
+د
