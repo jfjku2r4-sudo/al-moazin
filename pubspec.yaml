@@ -17,4 +17,4 @@ dependencies:
   timezone: ^0.10.0
 flutter:
   uses-material-design: true
-  assets: [assets/i/, assets/azan/]
+  assets: [assets/I/, assets/azan/]
