@@ -275,6 +275,12 @@ class QuranList extends StatelessWidget {
   }
 }
 
+Map<String, String>? _quran;
+Future<Map<String, String>> loadQuran() async => _quran ??= {
+      for (final v in jsonDecode(await rootBundle.loadString('assets/quran.json'))['verses'])
+        v['verse_key'] as String: v['text_uthmani'] as String
+    };
+
 class Reader extends StatefulWidget {
   final int s;
   const Reader(this.s, {super.key});
@@ -294,8 +300,10 @@ class _Reader extends State<Reader> {
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (s != 1 && s != 9) Text(q.basmala, textAlign: TextAlign.center, style: TextStyle(fontSize: size)),
-        Text([for (var v = 1; v <= q.getVerseCount(s); v++) q.getVerse(s, v, verseEndSymbol: true)].join(' '),
-            textAlign: TextAlign.justify, style: TextStyle(fontSize: size, height: 2)),
+        FutureBuilder(future: loadQuran(), builder: (c, snap) => snap.hasData
+            ? Text([for (var v = 1; v <= q.getVerseCount(s); v++) '${snap.data!['$s:$v']} ${q.getVerseEndSymbol(v)}'].join(' '),
+                textAlign: TextAlign.justify, style: TextStyle(fontSize: size, height: 2))
+            : const Center(child: CircularProgressIndicator())),
       ]),
       bottomNavigationBar: SafeArea(child: Slider(min: 18, max: 40, value: size, onChanged: (v) { setState(() => size = v); p.setDouble('font', v); })),
     );
