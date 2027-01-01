@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -36,10 +37,29 @@ const builtIn = {
 };
 Map<String, String> custom = {};
 Map<String, String> get sounds => {for (final e in builtIn.entries) e.key: 'assets/azan/${e.value}.mp3', ...custom};
-String soundOf(int i) => sounds[p.getString('snd$i')] ?? sounds.values.elementAt(i == 0 ? 2 : 0);
+const rnd = 'عشوائي';
+String choice(int i) {
+  final c = p.getString('snd$i');
+  return c == rnd || sounds.containsKey(c) ? c! : sounds.keys.elementAt(i == 0 ? 2 : 0);
+}
+String soundOf(int i) {
+  if (choice(i) != rnd) return sounds[choice(i)]!;
+  final list = sounds.keys.where((k) => k.contains('فجر') == (i == 0)).toList()..shuffle();
+  return sounds[list.first]!;
+}
+Map<String, String> customVideos = {};
+Map<String, String> get videos => {for (var v = 1; v <= 5; v++) 'مسجد $v': 'assets/video/v$v.mp4', ...customVideos};
+String videoChoice(int i) {
+  final c = p.getString('vid$i');
+  return c == rnd || c == 'صورة ثابتة' || videos.containsKey(c) ? c! : 'مسجد ${i % 5 + 1}';
+}
 
 Future<void> loadCustom() async {
   final dir = await getApplicationDocumentsDirectory();
+  customVideos = {
+    for (final f in dir.listSync().whereType<File>())
+      if (f.uri.pathSegments.last.startsWith('vid_')) f.uri.pathSegments.last.substring(4): f.path
+  };
   custom = {
     for (final f in dir.listSync().whereType<File>())
       if (f.uri.pathSegments.last.startsWith('azan_')) f.uri.pathSegments.last.substring(5): f.path
@@ -205,7 +225,7 @@ class _Shell extends State<Shell> {
     await android?.requestNotificationsPermission();
     Alarm.ringing.listen((set) {
       for (final a in set.alarms) {
-        nav.currentState?.push(MaterialPageRoute(builder: (_) => AdhanScreen(a.id, a.notificationSettings.body)));
+        nav.currentState?.push(MaterialPageRoute(builder: (_) => AdhanScreen(a.id, a.notificationSettings.body, a.assetAudioPath ?? '')));
       }
     });
     await schedule();
@@ -367,8 +387,8 @@ class _Sounds extends State<Sounds> {
   Widget build(BuildContext c) => page('أصوات الأذان', ListView(children: [
     for (var i = 0; i < 6; i++)
       if (i != 1) card(ListTile(title: Text('أذان ${names[i]}'), subtitle: DropdownButton<String>(isExpanded: true,
-        value: sounds.keys.firstWhere((k) => sounds[k] == soundOf(i)),
-        items: [for (final k in sounds.keys) DropdownMenuItem(value: k, child: Text(k))],
+        value: choice(i),
+        items: [for (final k in [rnd, ...sounds.keys]) DropdownMenuItem(value: k, child: Text(k))],
         onChanged: (v) async { await save('snd$i', v!); if (mounted) setState(() {}); }),
         trailing: IconButton(icon: const Icon(Icons.play_circle, color: green), onPressed: () {
           final x = soundOf(i);
@@ -400,6 +420,8 @@ Future<Map<String, String>> loadQuran() async => _quran ??= {
         v['verse_key'] as String: v['text_uthmani'] as String
     };
 
+const marks = [Color(0x66FFEB3B), Color(0x664CAF50), Color(0x6603A9F4), Color(0x66E91E63)];
+
 class Reader extends StatefulWidget {
   final int s;
   const Reader(this.s, {super.key});
@@ -408,25 +430,62 @@ class Reader extends StatefulWidget {
 }
 
 class _Reader extends State<Reader> {
-  double size = p.getDouble('font') ?? 24;
+  late final pages = PageController(initialPage: q.getPageNumber(widget.s, 1) - 1);
+  late int surah = widget.s;
+  double size = p.getDouble('font') ?? 22;
+
+  void menu(int s, int v) => showModalBottomSheet(context: context, builder: (d) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+    const SizedBox(height: 16),
+    Text('سورة ${q.getSurahNameArabic(s)} - آية $v'),
+    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      for (final m in marks) IconButton(iconSize: 40, icon: Icon(Icons.circle, color: m.withAlpha(255)),
+        onPressed: () async { await p.setInt('h$s:$v', m.toARGB32()); if (d.mounted) Navigator.pop(d); setState(() {}); }),
+      IconButton(iconSize: 40, icon: const Icon(Icons.format_color_reset),
+        onPressed: () async { await p.remove('h$s:$v'); if (d.mounted) Navigator.pop(d); setState(() {}); }),
+    ]),
+    ListTile(leading: const Icon(Icons.bookmark_add, color: gold), title: const Text('حفظ علامة على الآية'),
+      onTap: () { p.setString('ayah', '$s:$v'); Navigator.pop(d); setState(() {}); }),
+  ])));
+
+  Widget pageOf(Map<String, String> text, int n) => SingleChildScrollView(padding: const EdgeInsets.all(8), child: Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(border: Border.all(color: gold, width: 3), borderRadius: BorderRadius.circular(8)),
+    child: Column(children: [
+      for (final seg in q.getPageData(n)) ...[
+        if (seg['start'] == 1) ...[
+          Container(width: double.infinity, margin: const EdgeInsets.symmetric(vertical: 8), color: green,
+            child: Text('سورة ${q.getSurahNameArabic(seg['surah'])}', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: size))),
+          if (seg['surah'] != 1 && seg['surah'] != 9) Text(q.basmala, style: TextStyle(fontSize: size)),
+        ],
+        Text.rich(TextSpan(children: [
+          for (int v = seg['start']; v <= seg['end']; v++) TextSpan(
+            text: '${text['${seg['surah']}:$v']} ${p.getString('ayah') == '${seg['surah']}:$v' ? '🔖' : ''}${q.getVerseEndSymbol(v)} ',
+            style: TextStyle(backgroundColor: p.getInt('h${seg['surah']}:$v') == null ? null : Color(p.getInt('h${seg['surah']}:$v')!)),
+            recognizer: TapGestureRecognizer()..onTap = () => menu(seg['surah'], v)),
+        ]), textAlign: TextAlign.justify, style: TextStyle(fontSize: size, height: 2.1, color: Colors.black)),
+      ],
+      Text('$n', style: const TextStyle(color: green)),
+    ])));
+
   @override
-  Widget build(BuildContext c) {
-    final s = widget.s;
-    return Scaffold(
-      appBar: AppBar(title: Text('سورة ${q.getSurahNameArabic(s)}'), actions: [
-        IconButton(icon: const Icon(Icons.headphones), onPressed: () => open(c, Listen(s))),
-        IconButton(icon: const Icon(Icons.bookmark_add), onPressed: () { save('mark', s); toast(c, 'تم حفظ الموضع'); }),
-      ]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (s != 1 && s != 9) Text(q.basmala, textAlign: TextAlign.center, style: TextStyle(fontSize: size)),
-        FutureBuilder(future: loadQuran(), builder: (c, snap) => snap.hasData
-            ? Text([for (var v = 1; v <= q.getVerseCount(s); v++) '${snap.data!['$s:$v']} ${q.getVerseEndSymbol(v)}'].join(' '),
-                textAlign: TextAlign.justify, style: TextStyle(fontSize: size, height: 2))
-            : const Center(child: CircularProgressIndicator())),
-      ]),
-      bottomNavigationBar: SafeArea(child: SizedBox(height: 56, child: Slider(min: 18, max: 40, value: size, onChanged: (v) { setState(() => size = v); p.setDouble('font', v); }))),
-    );
-  }
+  Widget build(BuildContext c) => Scaffold(
+    appBar: AppBar(title: Text('سورة ${q.getSurahNameArabic(surah)}'), actions: [
+      IconButton(icon: const Icon(Icons.bookmarks), onPressed: () {
+        final m = p.getString('ayah')?.split(':');
+        if (m == null) return toast(c, 'لا توجد علامة');
+        pages.jumpToPage(q.getPageNumber(int.parse(m[0]), int.parse(m[1])) - 1);
+      }),
+      IconButton(icon: const Icon(Icons.headphones), onPressed: () => open(c, Listen(surah))),
+      IconButton(icon: const Icon(Icons.bookmark_add), onPressed: () { save('mark', surah); toast(c, 'تم حفظ علامة السورة'); }),
+    ]),
+    body: FutureBuilder(future: loadQuran(), builder: (c, snap) => snap.hasData
+        ? PageView.builder(controller: pages, itemCount: 604,
+            onPageChanged: (i) => setState(() => surah = q.getPageData(i + 1).first['surah']),
+            itemBuilder: (c, i) => pageOf(snap.data!, i + 1))
+        : const Center(child: CircularProgressIndicator())),
+    bottomNavigationBar: SafeArea(child: SizedBox(height: 48, child: Slider(min: 18, max: 34, value: size.clamp(18, 34),
+        onChanged: (v) { setState(() => size = v); p.setDouble('font', v); }))),
+  );
 }
 
 const reciters = {
@@ -434,7 +493,41 @@ const reciters = {
   'محمد صديق المنشاوي': 'https://server10.mp3quran.net/minsh/',
   'عبد الباسط': 'https://server7.mp3quran.net/basit/',
   'محمود خليل الحصري': 'https://server13.mp3quran.net/husr/',
+  'عبد الرحمن السديس': 'https://server11.mp3quran.net/sds/',
+  'سعود الشريم': 'https://server7.mp3quran.net/shur/',
+  'ماهر المعيقلي': 'https://server12.mp3quran.net/maher/',
+  'سعد الغامدي': 'https://server7.mp3quran.net/s_gmd/',
+  'ياسر الدوسري': 'https://server11.mp3quran.net/yasser/',
+  'أحمد العجمي': 'https://server10.mp3quran.net/ajm/',
 };
+
+final progress = ValueNotifier<String?>(null);
+Future<File> surahFile(String reciter, int s) async {
+  final key = Uri.parse(reciters[reciter]!).pathSegments.first;
+  final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/quran/$key');
+  await dir.create(recursive: true);
+  return File('${dir.path}/${'$s'.padLeft(3, '0')}.mp3');
+}
+
+Future<void> downloadAll(String reciter) async {
+  if (progress.value?.startsWith('جار') ?? false) return;
+  var failed = 0;
+  for (var s = 1; s <= 114; s++) {
+    progress.value = 'جار تحميل $reciter: $s / 114';
+    try {
+      final f = await surahFile(reciter, s);
+      if (await f.exists()) continue;
+      final r = await http.Client().send(http.Request('GET', Uri.parse('${reciters[reciter]}${'$s'.padLeft(3, '0')}.mp3')));
+      if (r.statusCode != 200) throw Exception(r.statusCode);
+      final part = File('${f.path}.part');
+      await r.stream.pipe(part.openWrite());
+      await part.rename(f.path);
+    } catch (_) {
+      failed++;
+    }
+  }
+  progress.value = failed == 0 ? 'اكتمل تحميل $reciter' : 'تعذر تحميل $failed سورة، اضغط التحميل مرة أخرى';
+}
 
 class Listen extends StatefulWidget {
   final int s;
@@ -450,7 +543,8 @@ class _Listen extends State<Listen> {
   void dispose() { player.stop(); super.dispose(); }
   Future<void> play() async {
     try {
-      await player.play(UrlSource('${reciters[reciter]}${'$s'.padLeft(3, '0')}.mp3'));
+      final f = await surahFile(reciter, s);
+      await player.play(await f.exists() ? DeviceFileSource(f.path) : UrlSource('${reciters[reciter]}${'$s'.padLeft(3, '0')}.mp3'));
     } catch (_) {
       if (mounted) toast(context, 'تعذر تشغيل الصوت، تأكد من الإنترنت');
     }
@@ -463,6 +557,8 @@ class _Listen extends State<Listen> {
     Text('سورة ${q.getSurahNameArabic(s)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 28)),
     DropdownButton<String>(isExpanded: true, value: reciter, items: [for (final r in reciters.keys) DropdownMenuItem(value: r, child: Text(r))],
       onChanged: (v) { player.stop(); setState(() => reciter = v!); }),
+    FilledButton.icon(icon: const Icon(Icons.download), label: const Text('تحميل القرآن كاملاً بصوت الشيخ'), onPressed: () => downloadAll(reciter)),
+    ValueListenableBuilder(valueListenable: progress, builder: (c, v, _) => Text(v ?? 'الحجم كبير، يفضل Wi-Fi وإبقاء التطبيق مفتوحاً', textAlign: TextAlign.center)),
     StreamBuilder(stream: player.onPositionChanged, builder: (c, pos) => FutureBuilder(future: player.getDuration(), builder: (c, dur) {
       final max = (dur.data?.inSeconds ?? 0).toDouble();
       return Slider(max: max == 0 ? 1 : max, value: (pos.data?.inSeconds ?? 0).toDouble().clamp(0, max == 0 ? 1 : max),
@@ -502,54 +598,100 @@ class _Backgrounds extends State<Backgrounds> {
   @override
   Widget build(BuildContext c) => page('خلفيات الأذان', ListView(padding: const EdgeInsets.all(12), children: [
     Row(children: [for (var i = 0; i < 3; i++) Expanded(child: InkWell(
-      onTap: () async { await p.remove('video'); await save('bg', 'assets/bg/b$i.jpg'); if (mounted) setState(() {}); },
+      onTap: () async { await save('bg', 'assets/bg/b$i.jpg'); if (mounted) setState(() {}); },
       child: Container(margin: const EdgeInsets.all(4), height: 140, decoration: BoxDecoration(
         border: Border.all(color: p.getString('bg') == 'assets/bg/b$i.jpg' ? gold : Colors.transparent, width: 4),
         image: DecorationImage(image: AssetImage('assets/bg/b$i.jpg'), fit: BoxFit.cover)))))]),
-    card(ListTile(leading: const Icon(Icons.image), title: const Text('صورة من الهاتف'), onTap: () async { await p.remove('video'); await pick('bg', 'image/*'); })),
-    card(ListTile(leading: const Icon(Icons.video_library), title: const Text('فيديو مسجد يظهر مع الأذان'),
-      subtitle: Text(p.getString('video') == null ? 'لم يتم اختيار فيديو' : 'تم اختيار فيديو'), onTap: () => pick('video', 'video/*'))),
-    FilledButton(onPressed: () => open(c, const AdhanScreen(0, 'معاينة شاشة الأذان')), child: const Text('معاينة')),
+    card(ListTile(leading: const Icon(Icons.image), title: const Text('صورة من الهاتف'), onTap: () => pick('bg', 'image/*'))),
+    for (var i = 0; i < 6; i++)
+      if (i != 1) card(ListTile(title: Text('فيديو ${names[i]}'), subtitle: DropdownButton<String>(isExpanded: true, value: videoChoice(i),
+        items: [for (final k in [rnd, 'صورة ثابتة', ...videos.keys]) DropdownMenuItem(value: k, child: Text(k))],
+        onChanged: (v) async { await p.setString('vid$i', v!); setState(() {}); }))),
+    card(ListTile(leading: const Icon(Icons.video_library), title: const Text('إضافة فيديو من الهاتف'), onTap: () async {
+      await pick('vid', 'video/*');
+      await loadCustom();
+      if (mounted) setState(() {});
+    })),
+    FilledButton(onPressed: () => open(c, AdhanScreen(0, 'معاينة شاشة الأذان', soundOf(0))), child: const Text('معاينة')),
   ]));
 }
 
+const phrases = [
+  'الله أكبر الله أكبر', 'الله أكبر الله أكبر', 'أشهد أن لا إله إلا الله', 'أشهد أن لا إله إلا الله',
+  'أشهد أن محمداً رسول الله', 'أشهد أن محمداً رسول الله', 'حي على الصلاة', 'حي على الصلاة',
+  'حي على الفلاح', 'حي على الفلاح', 'الله أكبر الله أكبر', 'لا إله إلا الله',
+];
+
 class AdhanScreen extends StatefulWidget {
   final int id;
-  final String text;
-  const AdhanScreen(this.id, this.text, {super.key});
+  final String text, audio;
+  const AdhanScreen(this.id, this.text, this.audio, {super.key});
   @override
   State<AdhanScreen> createState() => _AdhanScreen();
 }
 
 class _AdhanScreen extends State<AdhanScreen> {
   VideoPlayerController? video;
+  Timer? timer;
+  int step = 0;
+  int get prayer => widget.id > 0 ? (widget.id - 1) % 10 : 0;
+  List<String> get words => prayer == 0
+      ? [...phrases.take(10), 'الصلاة خير من النوم', 'الصلاة خير من النوم', ...phrases.skip(10)]
+      : phrases;
+
   @override
   void initState() {
     super.initState();
-    final v = p.getString('video');
-    if (v != null && File(v).existsSync()) {
-      final x = video = VideoPlayerController.file(File(v), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    var choice = videoChoice(prayer);
+    if (choice == rnd) choice = (videos.keys.toList()..shuffle()).first;
+    final v = videos[choice];
+    if (v != null) {
+      final o = VideoPlayerOptions(mixWithOthers: true);
+      final x = video = v.startsWith('assets/')
+          ? VideoPlayerController.asset(v, videoPlayerOptions: o)
+          : VideoPlayerController.file(File(v), videoPlayerOptions: o);
       x.initialize().then((_) async { await x.setVolume(0); await x.setLooping(true); await x.play(); if (mounted) setState(() {}); });
     }
+    startWords();
   }
-  @override
-  void dispose() { video?.dispose(); super.dispose(); }
+
+  Future<void> startWords() async {
+    var total = const Duration(minutes: 3);
+    final probe = AudioPlayer();
+    try {
+      final a = widget.audio;
+      await probe.setSource(a.startsWith('assets/') ? AssetSource(a.substring(7)) : DeviceFileSource(a));
+      total = await probe.getDuration() ?? total;
+    } catch (_) {}
+    await probe.dispose();
+    if (!mounted) return;
+    timer = Timer.periodic(total ~/ words.length, (t) {
+      if (step < words.length - 1) setState(() => step++);
+    });
+  }
 
   @override
-  Widget build(BuildContext c) => Scaffold(backgroundColor: Colors.black, body: Stack(fit: StackFit.expand, children: [
-    if (video?.value.isInitialized ?? false)
-      FittedBox(fit: BoxFit.cover, child: SizedBox(width: video!.value.size.width, height: video!.value.size.height, child: VideoPlayer(video!)))
-    else
-      TweenAnimationBuilder(tween: Tween(begin: 1.0, end: 1.3), duration: const Duration(minutes: 3),
-        builder: (c, z, child) => Transform.scale(scale: z, child: child), child: Image(image: bgImage(), fit: BoxFit.cover)),
-    SafeArea(child: Column(children: [
-      const SizedBox(height: 40),
-      Text(widget.text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 30, shadows: [Shadow(blurRadius: 12)])),
-      const Spacer(),
-      FilledButton(onPressed: () { if (widget.id > 0) Alarm.stop(widget.id); Navigator.pop(c); }, child: const Text('إيقاف وإغلاق')),
-      const SizedBox(height: 24),
-    ])),
-  ]));
+  void dispose() { timer?.cancel(); video?.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext c) {
+    const shadow = [Shadow(blurRadius: 12), Shadow(blurRadius: 4)];
+    return Scaffold(backgroundColor: Colors.black, body: Stack(fit: StackFit.expand, children: [
+      if (video?.value.isInitialized ?? false)
+        FittedBox(fit: BoxFit.cover, child: SizedBox(width: video!.value.size.width, height: video!.value.size.height, child: VideoPlayer(video!)))
+      else
+        Image(image: bgImage(), fit: BoxFit.cover),
+      SafeArea(child: Column(children: [
+        const SizedBox(height: 32),
+        Text(widget.text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 24, shadows: shadow)),
+        const Spacer(),
+        Text(words[step], textAlign: TextAlign.center, style: const TextStyle(color: gold, fontSize: 38, fontWeight: FontWeight.bold, shadows: shadow)),
+        const SizedBox(height: 40),
+        FilledButton(onPressed: () { if (widget.id > 0) Alarm.stop(widget.id); Navigator.pop(c); }, child: const Text('إيقاف وإغلاق')),
+        const SizedBox(height: 24),
+      ])),
+    ]));
+  }
 }
 
 class Compass extends StatelessWidget {
