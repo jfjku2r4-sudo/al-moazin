@@ -22,4 +22,4 @@ dependencies:
   video_player: ^2.9.0
 flutter:
   uses-material-design: true
-  assets: [assets/I/, assets/azan/, assets/quran.json, assets/adhkar.json, assets/bg/, assets/video/]
+  assets: [assets/I/, assets/azan/, assets/quran.json, assets/adhkar.json, assets/bg/, assets/video/, assets/ui/]
