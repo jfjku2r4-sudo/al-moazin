@@ -18,6 +18,8 @@ dependencies:
   file_selector: ^1.0.3
   path_provider: ^2.1.0
   hijri: ^3.0.0
+  sensors_plus: ^6.1.0
+  video_player: ^2.9.0
 flutter:
   uses-material-design: true
-  assets: [assets/I/, assets/azan/, assets/quran.json]
+  assets: [assets/I/, assets/azan/, assets/quran.json, assets/adhkar.json, assets/bg/]
