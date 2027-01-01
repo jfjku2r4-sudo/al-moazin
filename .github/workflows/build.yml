@@ -22,6 +22,12 @@ jobs:
         run: |
           curl -fsSL --retry 3 https://api.quran.com/api/v4/quran/verses/uthmani -o assets/quran.json
           jq -e '.verses | length == 6236' assets/quran.json
+      - name: Save quran.json to the repository
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -f assets/quran.json
+          git diff --cached --quiet || { git commit -m "Add quran.json" && git push; }
       - run: |
           flutter create --platforms=android --org com.mohamed --project-name al_moazin .
           cp -r icon/* android/app/src/main/res/
