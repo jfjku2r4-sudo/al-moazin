@@ -18,6 +18,10 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: subosito/flutter-action@v2
         with: {channel: stable}
+      - name: Download quran.json from Quran.com
+        run: |
+          curl -fsSL --retry 3 https://api.quran.com/api/v4/quran/verses/uthmani -o assets/quran.json
+          jq -e '.verses | length == 6236' assets/quran.json
       - run: |
           flutter create --platforms=android --org com.mohamed --project-name al_moazin .
           cp -r icon/* android/app/src/main/res/
