@@ -1,5 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:alarm/alarm.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:hijri/hijri_calendar.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +15,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:quran/quran.dart' as q;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tzd;
-import 'package:timezone/timezone.dart' as tz;
 import 'package:url_launcher/url_launcher.dart';
 
 const version = String.fromEnvironment('VERSION', defaultValue: '1.0.0');
@@ -21,6 +24,25 @@ late SharedPreferences p;
 final player = AudioPlayer();
 final noti = FlutterLocalNotificationsPlugin();
 final refresh = ValueNotifier(0);
+final nav = GlobalKey<NavigatorState>();
+const builtIn = {
+  'الحرم المكي 1': 'a1', 'الحرم المكي - محمد رمل': 'a2',
+  'مشاري العفاسي - فجر 1': 'a3', 'مشاري العفاسي - فجر 2': 'a4',
+  'عبد الباسط عبد الصمد': 'a5', 'محمد رفعت': 'a6',
+  'محمد علي البنا': 'a7', 'محمود خليل الحصري': 'a8',
+};
+Map<String, String> custom = {};
+Map<String, String> get sounds => {for (final e in builtIn.entries) e.key: 'assets/azan/${e.value}.mp3', ...custom};
+String soundOf(int i) => sounds[p.getString('snd$i')] ?? sounds.values.elementAt(i == 0 ? 2 : 0);
+
+Future<void> loadCustom() async {
+  final dir = await getApplicationDocumentsDirectory();
+  custom = {
+    for (final f in dir.listSync().whereType<File>())
+      if (f.uri.pathSegments.last.startsWith('azan_')) f.uri.pathSegments.last.substring(5): f.path
+  };
+}
+
 const names = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
 const cities = {
   'القاهرة': [30.0444, 31.2357], 'الإسكندرية': [31.2001, 29.9187],
@@ -52,17 +74,22 @@ List<DateTime> times(DateTime day) {
 
 Future<void> schedule() async {
   try {
-    await noti.cancelAll();
+    final now = DateTime.now();
+    for (final x in await Alarm.getAlarms()) {
+      if (x.dateTime.isAfter(now)) await Alarm.stop(x.id);
+    }
     if (!(p.getBool('notify') ?? true)) return;
-    for (var d = 0; d < 7; d++) {
-      final t = times(DateTime.now().add(Duration(days: d)));
+    for (var d = 0; d < 5; d++) {
+      final t = times(DateTime(now.year, now.month, now.day + d));
       for (var i = 0; i < 6; i++) {
-        if (i == 1 || t[i].isBefore(DateTime.now())) continue;
-        await noti.zonedSchedule(d * 10 + i, 'المؤذن', 'حان الآن وقت صلاة ${names[i]}',
-            tz.TZDateTime.from(t[i], tz.UTC),
-            const NotificationDetails(android: AndroidNotificationDetails('adhan', 'تنبيهات الأذان',
-                importance: Importance.max, priority: Priority.high)),
-            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle);
+        if (i == 1 || !t[i].isAfter(now)) continue;
+        await Alarm.set(alarmSettings: AlarmSettings(
+          id: d * 10 + i + 1, dateTime: t[i], assetAudioPath: soundOf(i),
+          loopAudio: false, vibrate: true, androidFullScreenIntent: true,
+          androidStopAlarmOnTermination: false,
+          volumeSettings: const VolumeSettings.fixed(),
+          notificationSettings: NotificationSettings(title: 'المؤذن', body: 'حان الآن وقت صلاة ${names[i]}', stopButton: 'إيقاف'),
+        ));
       }
     }
   } catch (e) { debugPrint('$e'); }
@@ -87,10 +114,12 @@ Widget card(Widget child) => Card(color: Colors.white, margin: const EdgeInsets.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   p = await SharedPreferences.getInstance();
-  tzd.initializeTimeZones();
+  await Alarm.init();
+  await loadCustom();
+  HijriCalendar.setLocal('ar');
   await noti.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
   runApp(MaterialApp(
-    debugShowCheckedModeBanner: false, title: 'المؤذن',
+    navigatorKey: nav, debugShowCheckedModeBanner: false, title: 'المؤذن',
     locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: green, primary: green, secondary: gold),
@@ -131,6 +160,13 @@ class _Shell extends State<Shell> {
   Future<void> start() async {
     final android = noti.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
+    Alarm.ringing.listen((set) {
+      for (final a in set.alarms) {
+        showDialog(context: nav.currentContext!, builder: (d) => AlertDialog(
+          title: const Text('المؤذن'), content: Text(a.notificationSettings.body),
+          actions: [FilledButton(onPressed: () { Alarm.stop(a.id); Navigator.pop(d); }, child: const Text('إيقاف الأذان'))]));
+      }
+    });
     await schedule();
     final old = p.getString('version');
     await p.setString('version', version);
@@ -200,6 +236,7 @@ class _Home extends State<Home> {
       ('f12', 'خلفيات وأصوات', const Sounds()),
     ];
     return page('المؤذن', ListView(padding: const EdgeInsets.all(12), children: [
+      Text('${MaterialLocalizations.of(c).formatFullDate(now)}\n${HijriCalendar.fromDate(now).toFormat('dd MMMM yyyy')} هـ', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.8)),
       Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(24), border: Border.all(color: gold, width: 2)),
         child: Column(children: [
           Text('الصلاة القادمة: ${names[i]}', style: const TextStyle(color: Colors.white, fontSize: 18)),
@@ -243,21 +280,58 @@ class Adjust extends StatelessWidget {
   ])));
 }
 
-class Sounds extends StatelessWidget {
+class Sounds extends StatefulWidget {
   const Sounds({super.key});
   @override
+  State<Sounds> createState() => _Sounds();
+}
+
+class _Sounds extends State<Sounds> {
+  @override
+  void dispose() { player.stop(); super.dispose(); }
+
+  Future<void> add(Future<void> Function(String dir) action) async {
+    try {
+      await action((await getApplicationDocumentsDirectory()).path);
+      await loadCustom();
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) toast(context, 'تعذرت إضافة الصوت');
+    }
+  }
+
+  Future<void> pick() => add((dir) async {
+    final f = await openFile(acceptedTypeGroups: const [XTypeGroup(label: 'audio', mimeTypes: ['audio/*'])]);
+    if (f != null) await f.saveTo('$dir/azan_${f.name}');
+  });
+
+  Future<void> download() async {
+    final text = TextEditingController();
+    final url = await showDialog<String>(context: context, builder: (d) => AlertDialog(
+      title: const Text('رابط ملف mp3'), content: TextField(controller: text, textDirection: TextDirection.ltr),
+      actions: [TextButton(onPressed: () => Navigator.pop(d, text.text.trim()), child: const Text('تحميل'))]));
+    if (url == null || url.isEmpty) return;
+    await add((dir) async {
+      final r = await http.get(Uri.parse(url));
+      if (r.statusCode != 200 || !(r.headers['content-type'] ?? '').contains('audio')) throw Exception('not audio');
+      await File('$dir/azan_${DateTime.now().millisecondsSinceEpoch}.mp3').writeAsBytes(r.bodyBytes);
+    });
+  }
+
+  @override
   Widget build(BuildContext c) => page('أصوات الأذان', ListView(children: [
-    for (final s in {'أذان مكة': 'makkah', 'أذان المدينة': 'madina', 'عبد الباسط': 'abdulbasit'}.entries)
-      card(ListTile(title: Text(s.key), leading: const Icon(Icons.play_circle, color: green, size: 36),
-        onTap: () async {
-          try {
-            await rootBundle.load('assets/azan/${s.value}.mp3');
-            await player.play(AssetSource('azan/${s.value}.mp3'));
-          } catch (_) {
-            if (c.mounted) toast(c, 'أضف الملف assets/azan/${s.value}.mp3');
-          }
-        })),
-    TextButton(onPressed: player.stop, child: const Text('إيقاف')),
+    for (var i = 0; i < 6; i++)
+      if (i != 1) card(ListTile(title: Text('أذان ${names[i]}'), subtitle: DropdownButton<String>(isExpanded: true,
+        value: sounds.keys.firstWhere((k) => sounds[k] == soundOf(i)),
+        items: [for (final k in sounds.keys) DropdownMenuItem(value: k, child: Text(k))],
+        onChanged: (v) async { await save('snd$i', v!); if (mounted) setState(() {}); }),
+        trailing: IconButton(icon: const Icon(Icons.play_circle, color: green), onPressed: () {
+          final x = soundOf(i);
+          player.play(x.startsWith('assets/') ? AssetSource(x.substring(7)) : DeviceFileSource(x));
+        }))),
+    TextButton(onPressed: player.stop, child: const Text('إيقاف المعاينة')),
+    card(ListTile(leading: const Icon(Icons.folder_open), title: const Text('إضافة أذان من الهاتف'), onTap: pick)),
+    card(ListTile(leading: const Icon(Icons.download), title: const Text('تحميل أذان من رابط'), onTap: download)),
   ]));
 }
 
