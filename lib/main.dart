@@ -405,4 +405,3 @@ class Settings extends StatelessWidget {
     const Padding(padding: EdgeInsets.all(20), child: Text('الإصدار $version', textAlign: TextAlign.center)),
   ]));
 }
-د
