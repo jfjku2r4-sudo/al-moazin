@@ -67,51 +67,36 @@ Future<void> loadCustom() async {
 }
 
 const names = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
-const cities = {
-  'المنيا': [28.1099,30.7503],
-  'سوهاج': [26.5591,31.6957],
-  'الأقصر': [25.6872,32.6396],
-  'طنطا': [30.7865,31.0004],
-  'الزقازيق': [30.5877,31.502],
-  'بورسعيد': [31.2653,32.3019],
-  'السويس': [29.9668,32.5498],
-  'الفيوم': [29.3084,30.8428],
-  'جدة': [21.4858,39.1925],
-  'الدمام': [26.4207,50.0888],
-  'دبي': [25.2048,55.2708],
-  'أبوظبي': [24.4539,54.3773],
-  'الكويت': [29.3759,47.9774],
-  'الدوحة': [25.2854,51.531],
-  'المنامة': [26.2285,50.586],
-  'مسقط': [23.588,58.3829],
-  'صنعاء': [15.3694,44.191],
-  'عدن': [12.7855,45.0187],
-  'بغداد': [33.3152,44.3661],
-  'البصرة': [30.5085,47.7804],
-  'دمشق': [33.5138,36.2765],
-  'حلب': [36.2021,37.1343],
-  'بيروت': [33.8938,35.5018],
-  'عمّان': [31.9454,35.9284],
-  'القدس': [31.7683,35.2137],
-  'غزة': [31.5017,34.4668],
-  'الخرطوم': [15.5007,32.5599],
-  'طرابلس': [32.8872,13.1913],
-  'بنغازي': [32.1194,20.0868],
-  'تونس': [36.8065,10.1815],
-  'الجزائر': [36.7538,3.0588],
-  'وهران': [35.6971,-0.6308],
-  'الرباط': [34.0209,-6.8416],
-  'الدار البيضاء': [33.5731,-7.5898],
-  'نواكشوط': [18.0735,-15.9582],
-  'مقديشو': [2.0469,45.3182],
-  'جيبوتي': [11.5721,43.1456],
-  'موروني': [-11.7172,43.2473],
-
-  'القاهرة': [30.0444, 31.2357], 'الإسكندرية': [31.2001, 29.9187],
-  'المنصورة': [31.0409, 31.3785], 'أسيوط': [27.1809, 31.1837],
-  'أسوان': [24.0889, 32.8998], 'مكة المكرمة': [21.4225, 39.8262],
-  'المدينة المنورة': [24.4672, 39.6111], 'الرياض': [24.7136, 46.6753],
+const geo = {
+  'مصر': 'القاهرة 30.04,31.24;الجيزة 30.01,31.21;الإسكندرية 31.2,29.92;القليوبية 30.46,31.18;الدقهلية 31.04,31.38;الشرقية 30.59,31.5;الغربية 30.79,31;المنوفية 30.56,31.01;البحيرة 31.04,30.47;كفر الشيخ 31.11,30.94;دمياط 31.42,31.81;بورسعيد 31.27,32.3;الإسماعيلية 30.6,32.27;السويس 29.97,32.55;الفيوم 29.31,30.84;بني سويف 29.07,31.1;المنيا 28.11,30.75;أسيوط 27.18,31.18;سوهاج 26.56,31.7;قنا 26.16,32.72;الأقصر 25.69,32.64;أسوان 24.09,32.9;البحر الأحمر 27.26,33.81;الوادي الجديد 25.45,30.55;مطروح 31.35,27.24;شمال سيناء 31.13,33.8;جنوب سيناء 28.24,33.62',
+  'السعودية': 'مكة المكرمة 21.42,39.83;المدينة المنورة 24.47,39.61;الرياض 24.71,46.68;جدة 21.49,39.19;الدمام 26.42,50.09;أبها 18.22,42.5;تبوك 28.38,36.57;بريدة 26.33,43.97;حائل 27.51,41.72;جازان 16.89,42.55;نجران 17.57,44.23',
+  'الإمارات': 'أبوظبي 24.45,54.38;دبي 25.2,55.27;الشارقة 25.35,55.42;العين 24.21,55.74;رأس الخيمة 25.8,55.94;الفجيرة 25.13,56.33',
+  'الكويت': 'الكويت 29.38,47.98;الجهراء 29.34,47.66;الأحمدي 29.08,48.08',
+  'قطر': 'الدوحة 25.29,51.53;الوكرة 25.17,51.6;الخور 25.68,51.5',
+  'البحرين': 'المنامة 26.23,50.59;المحرق 26.26,50.61',
+  'عُمان': 'مسقط 23.59,58.38;صلالة 17.02,54.09;صحار 24.35,56.73;نزوى 22.93,57.53',
+  'اليمن': 'صنعاء 15.37,44.19;عدن 12.79,45.02;تعز 13.58,44.02;الحديدة 14.8,42.95;المكلا 14.54,49.12',
+  'العراق': 'بغداد 33.32,44.37;البصرة 30.51,47.78;الموصل 36.34,43.13;أربيل 36.19,44.01;النجف 32,44.34;كركوك 35.47,44.39',
+  'سوريا': 'دمشق 33.51,36.28;حلب 36.2,37.13;حمص 34.73,36.72;حماة 35.13,36.75;اللاذقية 35.52,35.79;دير الزور 35.34,40.14',
+  'لبنان': 'بيروت 33.89,35.5;طرابلس 34.44,35.84;صيدا 33.56,35.37;زحلة 33.85,35.9',
+  'الأردن': 'عمّان 31.95,35.93;إربد 32.56,35.85;الزرقاء 32.07,36.09;العقبة 29.53,35.01',
+  'فلسطين': 'القدس 31.77,35.21;غزة 31.5,34.47;رام الله 31.9,35.2;الخليل 31.53,35.1;نابلس 32.22,35.26',
+  'السودان': 'الخرطوم 15.5,32.56;بورتسودان 19.62,37.22;الأبيض 13.18,30.22;كسلا 15.45,36.4',
+  'ليبيا': 'طرابلس 32.89,13.19;بنغازي 32.12,20.09;مصراتة 32.38,15.09;سبها 27.04,14.43',
+  'تونس': 'تونس 36.81,10.18;صفاقس 34.74,10.76;سوسة 35.83,10.64;القيروان 35.68,10.1',
+  'الجزائر': 'الجزائر 36.75,3.06;وهران 35.7,-0.63;قسنطينة 36.37,6.61;عنابة 36.9,7.77;ورقلة 31.95,5.32',
+  'المغرب': 'الرباط 34.02,-6.84;الدار البيضاء 33.57,-7.59;فاس 34.03,-5;مراكش 31.63,-7.99;طنجة 35.76,-5.83;أكادير 30.43,-9.6',
+  'موريتانيا': 'نواكشوط 18.07,-15.96;نواذيبو 20.94,-17.04',
+  'الصومال': 'مقديشو 2.05,45.32;هرجيسا 9.56,44.06',
+  'جيبوتي': 'جيبوتي 11.57,43.15',
+  'جزر القمر': 'موروني -11.72,43.25',
 };
+Map<String, List<double>> places(String country) => {
+  for (final x in geo[country]!.split(';'))
+    x.substring(0, x.lastIndexOf(' ')): x.substring(x.lastIndexOf(' ') + 1).split(',').map(double.parse).toList()
+};
+String get country => p.getString('country') ?? 'مصر';
+String get city => places(country).containsKey(p.getString('city')) ? p.getString('city')! : places(country).keys.first;
 const methods = {
   'الهيئة المصرية': CalculationMethod.egyptian,
   'أم القرى': CalculationMethod.umm_al_qura,
@@ -120,7 +105,7 @@ const methods = {
 };
 
 Coordinates get coords {
-  final c = cities[p.getString('city') ?? 'القاهرة']!;
+  final c = places(country)[city]!;
   return (p.getBool('gps') ?? false)
       ? Coordinates(p.getDouble('lat') ?? c[0], p.getDouble('lng') ?? c[1])
       : Coordinates(c[0], c[1]);
@@ -131,7 +116,7 @@ List<DateTime> times(DateTime day) {
   m.madhab = (p.getBool('hanafi') ?? false) ? Madhab.hanafi : Madhab.shafi;
   final t = PrayerTimes(coords, DateComponents.from(day), m);
   final l = [t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha];
-  return [for (var i = 0; i < 6; i++) l[i].add(Duration(minutes: p.getInt('off$i') ?? 0))];
+  return [for (var i = 0; i < 6; i++) l[i].add(Duration(minutes: (p.getInt('off$i') ?? 0) + ((p.getBool('dst') ?? false) ? 60 : 0)))];
 }
 
 Future<void> schedule() async {
@@ -145,6 +130,12 @@ Future<void> schedule() async {
       final t = times(DateTime(now.year, now.month, now.day + d));
       for (var i = 0; i < 6; i++) {
         if (i == 1 || !t[i].isAfter(now)) continue;
+        final before = t[i].subtract(const Duration(minutes: 15));
+        if ((p.getBool('pre') ?? false) && before.isAfter(now)) {
+          await Alarm.set(alarmSettings: AlarmSettings(id: d * 10 + i + 101, dateTime: before, assetAudioPath: 'assets/azan/beep.wav',
+            loopAudio: false, androidStopAlarmOnTermination: false, volumeSettings: const VolumeSettings.fixed(),
+            notificationSettings: NotificationSettings(title: 'المؤذن', body: 'باقي 15 دقيقة على ${names[i]}', stopButton: 'إيقاف')));
+        }
         await Alarm.set(alarmSettings: AlarmSettings(
           id: d * 10 + i + 1, dateTime: t[i], assetAudioPath: soundOf(i),
           loopAudio: false, vibrate: true, androidFullScreenIntent: true,
@@ -170,8 +161,14 @@ void open(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(build
 void toast(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s)));
 Future<void> link(String u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
 Widget icon(String n, [double s = 40]) => Image.asset('assets/I/$n.png', width: s, height: s);
-Widget page(String title, Widget body) => Scaffold(appBar: AppBar(title: Text(title)), body: body);
-Widget card(Widget child) => Card(color: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: gold)), margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: child);
+const header = Image(image: AssetImage('assets/ui/header.jpg'), fit: BoxFit.cover);
+const dark = Color(0xFF0B3D26);
+PreferredSizeWidget bar(String title, [List<Widget>? actions]) => AppBar(title: Text(title), actions: actions, flexibleSpace: header,
+    shape: const Border(bottom: BorderSide(color: gold, width: 2)));
+Widget page(String title, Widget body) => Scaffold(appBar: bar(title), body: body);
+Widget panel(Widget child) => Container(margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold, width: 1.5)), child: child);
+Widget card(Widget child) => Card(color: const Color(0xFFFFFCF3), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: gold)), margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5), child: child);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -194,16 +191,25 @@ Future<void> main() async {
 
 class Welcome extends StatelessWidget {
   const Welcome({super.key});
+  void enter(BuildContext c) {
+    p.setBool('seen', true);
+    Navigator.pushReplacement(c, MaterialPageRoute(builder: (_) => const Shell()));
+  }
   @override
-  Widget build(BuildContext c) => Scaffold(backgroundColor: green, body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    ClipRRect(borderRadius: BorderRadius.circular(32), child: icon('logo', 160)),
-    const Text('المؤذن', style: TextStyle(color: gold, fontSize: 44, fontWeight: FontWeight.bold)),
-    const Text('رفيقك لصلاتك وعبادتك', style: TextStyle(color: Colors.white, fontSize: 18)),
-    const SizedBox(height: 48),
-    FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, minimumSize: const Size(260, 50)),
-      onPressed: () { p.setBool('seen', true); Navigator.pushReplacement(c, MaterialPageRoute(builder: (_) => const Shell())); },
-      child: const Text('البدء')),
-  ])));
+  Widget build(BuildContext c) {
+    const yellow = Color(0xFFD4AF37);
+    const size = Size.fromHeight(54);
+    return Scaffold(backgroundColor: const Color(0xFF0F3D28), body: SafeArea(child: Column(children: [
+      Expanded(child: Image.asset('assets/ui/welcome.jpg', width: double.infinity, fit: BoxFit.contain, alignment: Alignment.topCenter)),
+      Padding(padding: const EdgeInsets.fromLTRB(28, 12, 28, 20), child: Column(children: [
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: yellow, foregroundColor: dark, minimumSize: size), onPressed: () => enter(c),
+            child: const Text('البدء', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+        const SizedBox(height: 12),
+        OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: yellow, side: const BorderSide(color: yellow), minimumSize: size), onPressed: () => enter(c),
+            child: const Text('تصفح كزائر', style: TextStyle(fontSize: 20))),
+      ])),
+    ])));
+  }
 }
 
 class Shell extends StatefulWidget {
@@ -224,7 +230,7 @@ class _Shell extends State<Shell> {
     final android = noti.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
     Alarm.ringing.listen((set) {
-      for (final a in set.alarms) {
+      for (final a in set.alarms.where((a) => a.id < 100)) {
         nav.currentState?.push(MaterialPageRoute(builder: (_) => AdhanScreen(a.id, a.notificationSettings.body, a.assetAudioPath ?? '')));
       }
     });
@@ -245,11 +251,16 @@ class _Shell extends State<Shell> {
   @override
   Widget build(BuildContext c) => ValueListenableBuilder(valueListenable: refresh, builder: (c, _, __) => Scaffold(
     body: [const Home(), const Adjust(), const QuranList(), const Azkar(), const Sebha(), const Settings()][tab],
-    bottomNavigationBar: NavigationBar(selectedIndex: tab, backgroundColor: cream,
-      onDestinationSelected: (i) => setState(() => tab = i),
-      destinations: [
-        for (final e in {'home': 'الرئيسية', 'adhan': 'الأذان', 'quran': 'القرآن', 'azkar': 'الأذكار', 'sebha': 'السبحة', 'settings': 'الإعدادات'}.entries)
-          NavigationDestination(icon: icon(e.key, 30), label: e.value)
+    bottomNavigationBar: BottomNavigationBar(currentIndex: tab, type: BottomNavigationBarType.fixed, backgroundColor: dark,
+      selectedItemColor: gold, unselectedItemColor: const Color(0xFF9DBBA8), selectedFontSize: 12, unselectedFontSize: 12,
+      onTap: (i) => setState(() => tab = i),
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'الرئيسية'),
+        BottomNavigationBarItem(icon: Icon(Icons.nightlight_outlined), label: 'الأذان'),
+        BottomNavigationBarItem(icon: Icon(Icons.menu_book_outlined), label: 'القرآن'),
+        BottomNavigationBarItem(icon: Icon(Icons.campaign_outlined), label: 'الأذكار'),
+        BottomNavigationBarItem(icon: Icon(Icons.motion_photos_on_outlined), label: 'السبحة'),
+        BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
       ]),
   ));
 }
@@ -295,24 +306,64 @@ class _Home extends State<Home> {
     if (i < 0) i = 0;
     final left = next.difference(now).toString().split('.').first;
     final features = <(String, String, Widget)>[
-      ('f00', 'أوقات الصلاة', page('أوقات الصلاة', const Adjust())),
+      ('f00', 'أوقات الصلاة', const Adjust()),
       ('f01', 'القبلة', const Compass()),
       ('f10', 'القرآن المسموع', const QuranList(audio: true)),
       ('f12', 'خلفيات الأذان', const Backgrounds()),
     ];
-    return page('المؤذن', ListView(padding: const EdgeInsets.all(12), children: [
-      Text('${MaterialLocalizations.of(c).formatFullDate(now)}\n${HijriCalendar.fromDate(now).toFormat('dd MMMM yyyy')} هـ', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.8)),
-      Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: green, image: DecorationImage(image: bgImage(), fit: BoxFit.cover, colorFilter: ColorFilter.mode(green.withAlpha(190), BlendMode.srcATop)), borderRadius: BorderRadius.circular(24), border: Border.all(color: gold, width: 2)),
-        child: Column(children: [
-          Text('الصلاة القادمة: ${names[i]}', style: const TextStyle(color: Colors.white, fontSize: 18)),
-          Text(left, textDirection: TextDirection.ltr, style: const TextStyle(color: gold, fontSize: 42, fontWeight: FontWeight.bold)),
-        ])),
-      for (var k = 0; k < 6; k++) card(ListTile(dense: true, title: Text(names[k]), trailing: Text(TimeOfDay.fromDateTime(t[k]).format(c)))),
-      GridView.count(crossAxisCount: 4, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: .75, children: [
-        for (final f in features) InkWell(onTap: () => open(c, f.$3), child: Column(children: [icon(f.$1, 70), Text(f.$2, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))]))
-      ]),
-    ]));
+    Widget box(Widget child) => Container(margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(color: cream, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold, width: 1.5)), child: child);
+    const light = Color(0xFFF1D999);
+    return Scaffold(backgroundColor: dark,
+      appBar: AppBar(backgroundColor: dark, flexibleSpace: header, title: const Text('المُؤذِن', style: TextStyle(fontSize: 28))),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        InkWell(onTap: () => open(c, const Calendar()), child: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(16)), child: Column(children: [
+          Text(MaterialLocalizations.of(c).formatFullDate(now), style: const TextStyle(color: light, fontSize: 20, fontWeight: FontWeight.bold)),
+          Text('${HijriCalendar.fromDate(now).toFormat('dd MMMM yyyy')} هـ', style: const TextStyle(color: Colors.white70)),
+        ]))),
+        const SizedBox(height: 10),
+        AspectRatio(aspectRatio: 549 / 256, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/ui/banner.jpg', fit: BoxFit.fill),
+          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('الصلاة القادمة: ${names[i]}', style: const TextStyle(color: light, fontSize: 17)),
+            Text(left, textDirection: TextDirection.ltr, style: const TextStyle(color: light, fontSize: 40, height: 1.2, fontWeight: FontWeight.bold)),
+            const Text('باقي على الأذان', style: TextStyle(color: light, fontSize: 15)),
+          ]),
+        ]))),
+        const SizedBox(height: 10),
+        for (var k = 0; k < 6; k++) box(Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7), child: Row(children: [
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/ui/p$k.png', width: 30, height: 30)),
+          const SizedBox(width: 12),
+          Text(names[k], style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Spacer(),
+          Text(TimeOfDay.fromDateTime(t[k]).format(c), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        ]))),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var k = 0; k < features.length; k++) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: InkWell(onTap: () => open(c, features[k].$3), child: box(SizedBox(height: 100, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Image.asset('assets/ui/t$k.png', height: 46),
+              Text(features[k].$2, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+            ])))))),
+        ]),
+      ]));
   }
+}
+
+class Calendar extends StatefulWidget {
+  const Calendar({super.key});
+  @override
+  State<Calendar> createState() => _Calendar();
+}
+
+class _Calendar extends State<Calendar> {
+  DateTime day = DateTime.now();
+  @override
+  Widget build(BuildContext c) => page('التقويم الهجري والميلادي', ListView(children: [
+    panel(Text('${HijriCalendar.fromDate(day).toFormat('dd MMMM yyyy')} هـ\n${MaterialLocalizations.of(c).formatFullDate(day)}',
+        textAlign: TextAlign.center, style: const TextStyle(color: gold, fontSize: 22, height: 1.8))),
+    CalendarDatePicker(initialDate: day, firstDate: DateTime(2000), lastDate: DateTime(2060), onDateChanged: (d) => setState(() => day = d)),
+  ]));
 }
 
 class Adjust extends StatelessWidget {
@@ -330,19 +381,33 @@ class Adjust extends StatelessWidget {
     }
   }
 
+  Widget drop(String title, String value, Iterable<String> items, Future<void> Function(String) onPick) => card(ListTile(title: Text(title),
+      subtitle: DropdownButton<String>(isExpanded: true, value: value, items: [for (final x in items) DropdownMenuItem(value: x, child: Text(x))], onChanged: (v) => onPick(v!))));
+
   @override
-  Widget build(BuildContext c) => ValueListenableBuilder(valueListenable: refresh, builder: (c, _, __) => page('ضبط أوقات الصلاة', ListView(padding: const EdgeInsets.all(8), children: [
-    card(SwitchListTile(title: const Text('تلقائي (GPS)'), value: p.getBool('gps') ?? false, onChanged: (v) => v ? locate(c) : save('gps', false))),
-    for (final d in [('المدينة', 'city', cities.keys, 'القاهرة'), ('طريقة الحساب', 'method', methods.keys, 'الهيئة المصرية')])
-      card(ListTile(title: Text(d.$1), subtitle: DropdownButton<String>(isExpanded: true, value: p.getString(d.$2) ?? d.$4,
-        items: [for (final x in d.$3) DropdownMenuItem(value: x, child: Text(x))], onChanged: (v) => save(d.$2, v!)))),
-    card(SwitchListTile(title: const Text('العصر على المذهب الحنفي'), value: p.getBool('hanafi') ?? false, onChanged: (v) => save('hanafi', v))),
-    for (var i = 0; i < 6; i++) card(ListTile(title: Text(names[i]), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(icon: const Icon(Icons.remove_circle, color: green), onPressed: () => save('off$i', (p.getInt('off$i') ?? 0) - 1)),
-      Text('${p.getInt('off$i') ?? 0} د', textDirection: TextDirection.ltr),
-      IconButton(icon: const Icon(Icons.add_circle, color: gold), onPressed: () => save('off$i', (p.getInt('off$i') ?? 0) + 1)),
-    ]))),
-  ])));
+  Widget build(BuildContext c) => ValueListenableBuilder(valueListenable: refresh, builder: (c, _, __) {
+    final gps = p.getBool('gps') ?? false;
+    final t = times(DateTime.now());
+    return page('ضبط أوقات الصلاة', ListView(padding: const EdgeInsets.all(8), children: [
+      SegmentedButton<bool>(segments: const [ButtonSegment(value: true, label: Text('تلقائي (GPS)')), ButtonSegment(value: false, label: Text('يدوي'))],
+          selected: {gps}, onSelectionChanged: (v) => v.first ? locate(c) : save('gps', false)),
+      panel(Text(gps ? 'الموقع: ${p.getDouble('lat')?.toStringAsFixed(2)}، ${p.getDouble('lng')?.toStringAsFixed(2)}' : 'الموقع الحالي: $city، $country',
+          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17))),
+      if (!gps) ...[
+        drop('الدولة', country, geo.keys, (v) async { await p.remove('city'); await save('country', v); }),
+        drop('المحافظة / المدينة', city, places(country).keys, (v) => save('city', v)),
+      ],
+      drop('طريقة الحساب', p.getString('method') ?? 'الهيئة المصرية', methods.keys, (v) => save('method', v)),
+      for (var i = 0; i < 6; i++) card(ListTile(title: Text('${names[i]}   ${TimeOfDay.fromDateTime(t[i]).format(c)}'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(icon: const Icon(Icons.remove_circle_outline, color: gold), onPressed: () => save('off$i', (p.getInt('off$i') ?? 0) - 1)),
+        Text('${p.getInt('off$i') ?? 0} د', textDirection: TextDirection.ltr),
+        IconButton(icon: const Icon(Icons.add_circle_outline, color: green), onPressed: () => save('off$i', (p.getInt('off$i') ?? 0) + 1)),
+      ]))),
+      card(SwitchListTile(title: const Text('التوقيت الصيفي (+ساعة)'), subtitle: const Text('الهاتف يضبطه تلقائياً، فعّله فقط لو المواعيد متأخرة ساعة'),
+          value: p.getBool('dst') ?? false, onChanged: (v) => save('dst', v))),
+      card(SwitchListTile(title: const Text('العصر على المذهب الحنفي'), value: p.getBool('hanafi') ?? false, onChanged: (v) => save('hanafi', v))),
+    ]));
+  });
 }
 
 class Sounds extends StatefulWidget {
@@ -400,37 +465,52 @@ class _Sounds extends State<Sounds> {
   ]));
 }
 
-class QuranList extends StatelessWidget {
+class QuranList extends StatefulWidget {
   final bool audio;
   const QuranList({super.key, this.audio = false});
   @override
-  Widget build(BuildContext c) {
-    final last = p.getInt('mark');
-    return page(audio ? 'القرآن المسموع' : 'القرآن الكريم', ListView.builder(itemCount: 114, itemBuilder: (c, i) => card(ListTile(
-      leading: CircleAvatar(backgroundColor: green, foregroundColor: gold, child: Text('${i + 1}')),
-      title: Text('سورة ${q.getSurahNameArabic(i + 1)}'),
-      trailing: last == i + 1 ? const Icon(Icons.bookmark, color: gold) : null,
-      onTap: () => open(c, audio ? Listen(i + 1) : Reader(i + 1))))));
-  }
+  State<QuranList> createState() => _QuranList();
 }
 
-Map<String, String>? _quran;
-Future<Map<String, String>> loadQuran() async => _quran ??= {
-      for (final v in jsonDecode(await rootBundle.loadString('assets/quran.json'))['verses'])
-        v['verse_key'] as String: v['text_uthmani'] as String
-    };
+class _QuranList extends State<QuranList> {
+  String find = '';
+  Widget num(int n) => CircleAvatar(backgroundColor: gold, child: CircleAvatar(radius: 18, backgroundColor: green, foregroundColor: gold, child: Text('$n')));
+  @override
+  Widget build(BuildContext c) {
+    final list = [for (var s = 1; s <= 114; s++) if (q.getSurahNameArabic(s).contains(find)) s];
+    return DefaultTabController(length: 2, child: Scaffold(appBar: bar(widget.audio ? 'القرآن المسموع' : 'القرآن الكريم'), body: Column(children: [
+      const TabBar(tabs: [Tab(text: 'السور'), Tab(text: 'الأجزاء')]),
+      Expanded(child: TabBarView(children: [
+        Column(children: [
+          Padding(padding: const EdgeInsets.all(8), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث عن سورة...', border: OutlineInputBorder()),
+              onChanged: (v) => setState(() => find = v.trim()))),
+          Expanded(child: ListView(children: [for (final s in list) card(ListTile(leading: num(s),
+            title: Text('سورة ${q.getSurahNameArabic(s)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('${q.getPlaceOfRevelation(s) == 'Makkah' ? 'مكية' : 'مدنية'} • ${q.getVerseCount(s)} آية • الجزء ${q.getJuzNumber(s, 1)}'),
+            trailing: p.getInt('mark') == s ? const Icon(Icons.bookmark, color: gold) : null,
+            onTap: () => open(c, widget.audio ? Listen(s) : Reader(s))))])),
+        ]),
+        ListView(children: [for (var j = 1; j <= 30; j++) card(ListTile(leading: num(j), title: Text('الجزء $j'), onTap: () {
+          final f = q.getSurahAndVersesFromJuz(j).entries.first;
+          open(c, widget.audio ? Listen(f.key) : Reader(f.key, page: q.getPageNumber(f.key, f.value.first)));
+        }))]),
+      ])),
+    ])));
+  }
+}
 
 const marks = [Color(0x66FFEB3B), Color(0x664CAF50), Color(0x6603A9F4), Color(0x66E91E63)];
 
 class Reader extends StatefulWidget {
   final int s;
-  const Reader(this.s, {super.key});
+  final int? page;
+  const Reader(this.s, {super.key, this.page});
   @override
   State<Reader> createState() => _Reader();
 }
 
 class _Reader extends State<Reader> {
-  late final pages = PageController(initialPage: q.getPageNumber(widget.s, 1) - 1);
+  late final pages = PageController(initialPage: (widget.page ?? q.getPageNumber(widget.s, 1)) - 1);
   late int surah = widget.s;
   double size = p.getDouble('font') ?? 22;
 
@@ -469,7 +549,7 @@ class _Reader extends State<Reader> {
 
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(title: Text('سورة ${q.getSurahNameArabic(surah)}'), actions: [
+    appBar: AppBar(flexibleSpace: header, title: Text('سورة ${q.getSurahNameArabic(surah)}'), actions: [
       IconButton(icon: const Icon(Icons.bookmarks), onPressed: () {
         final m = p.getString('ayah')?.split(':');
         if (m == null) return toast(c, 'لا توجد علامة');
@@ -540,7 +620,7 @@ class _Listen extends State<Listen> {
   late int s = widget.s;
   String reciter = reciters.keys.first;
   @override
-  void dispose() { player.stop(); super.dispose(); }
+  void dispose() { sub.cancel(); player.stop(); super.dispose(); }
   Future<void> play() async {
     try {
       final f = await surahFile(reciter, s);
@@ -550,27 +630,54 @@ class _Listen extends State<Listen> {
     }
   }
   void go(int d) { setState(() => s = (s - 1 + d) % 114 + 1); play(); }
+  bool repeat = false;
+  late final sub = player.onPlayerComplete.listen((_) => repeat ? play() : go(1));
+  @override
+  void initState() { super.initState(); sub.resume(); }
+  String clock(Duration d) => d.toString().split('.').first;
 
   @override
-  Widget build(BuildContext c) => page('القرآن المسموع', ListView(padding: const EdgeInsets.all(24), children: [
-    icon('f10', 160),
-    Text('سورة ${q.getSurahNameArabic(s)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 28)),
-    DropdownButton<String>(isExpanded: true, value: reciter, items: [for (final r in reciters.keys) DropdownMenuItem(value: r, child: Text(r))],
-      onChanged: (v) { player.stop(); setState(() => reciter = v!); }),
-    FilledButton.icon(icon: const Icon(Icons.download), label: const Text('تحميل القرآن كاملاً بصوت الشيخ'), onPressed: () => downloadAll(reciter)),
-    ValueListenableBuilder(valueListenable: progress, builder: (c, v, _) => Text(v ?? 'الحجم كبير، يفضل Wi-Fi وإبقاء التطبيق مفتوحاً', textAlign: TextAlign.center)),
-    StreamBuilder(stream: player.onPositionChanged, builder: (c, pos) => FutureBuilder(future: player.getDuration(), builder: (c, dur) {
-      final max = (dur.data?.inSeconds ?? 0).toDouble();
-      return Slider(max: max == 0 ? 1 : max, value: (pos.data?.inSeconds ?? 0).toDouble().clamp(0, max == 0 ? 1 : max),
-          onChanged: (v) => player.seek(Duration(seconds: v.toInt())));
-    })),
-    StreamBuilder(stream: player.onPlayerStateChanged, builder: (c, st) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      IconButton(iconSize: 40, icon: const Icon(Icons.skip_previous), onPressed: () => go(-1)),
-      IconButton(iconSize: 80, color: green, icon: Icon(st.data == PlayerState.playing ? Icons.pause_circle : Icons.play_circle),
-        onPressed: () => st.data == PlayerState.playing ? player.pause() : st.data == PlayerState.paused ? player.resume() : play()),
-      IconButton(iconSize: 40, icon: const Icon(Icons.skip_next), onPressed: () => go(1)),
-    ])),
-  ]));
+  Widget build(BuildContext c) {
+    final fav = p.getBool('fav$s') ?? false;
+    return page('القرآن المسموع', ListView(padding: const EdgeInsets.all(12), children: [
+      card(Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+        ClipOval(child: Image.asset('assets/bg/medal.jpg', width: 180)),
+        Text('سورة ${q.getSurahNameArabic(s)}', style: const TextStyle(fontSize: 30, color: green, fontWeight: FontWeight.bold)),
+        DropdownButton<String>(value: reciter, underline: const SizedBox(), items: [for (final r in reciters.keys) DropdownMenuItem(value: r, child: Text(r))],
+            onChanged: (v) { player.stop(); setState(() => reciter = v!); }),
+      ]))),
+      StreamBuilder(stream: player.onPositionChanged, builder: (c, pos) => FutureBuilder(future: player.getDuration(), builder: (c, dur) {
+        final at = pos.data ?? Duration.zero, all = dur.data ?? Duration.zero;
+        final max = math.max(all.inSeconds, 1).toDouble();
+        return Column(children: [
+          Slider(activeColor: gold, max: max, value: at.inSeconds.toDouble().clamp(0, max), onChanged: (v) => player.seek(Duration(seconds: v.toInt()))),
+          Row(textDirection: TextDirection.ltr, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(clock(at)), Text(clock(all))]),
+        ]);
+      })),
+      StreamBuilder(stream: player.onPlayerStateChanged, builder: (c, st) {
+        final on = st.data == PlayerState.playing;
+        Future<void> jump(int sec) async => player.seek((await player.getCurrentPosition() ?? Duration.zero) + Duration(seconds: sec));
+        return Row(textDirection: TextDirection.ltr, mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          IconButton(icon: const Icon(Icons.skip_previous, color: green), onPressed: () => go(-1)),
+          IconButton(icon: const Icon(Icons.replay_10, color: green), onPressed: () => jump(-10)),
+          IconButton(iconSize: 76, color: green, icon: Icon(on ? Icons.pause_circle : Icons.play_circle),
+              onPressed: () => on ? player.pause() : st.data == PlayerState.paused ? player.resume() : play()),
+          IconButton(icon: const Icon(Icons.forward_10, color: green), onPressed: () => jump(10)),
+          IconButton(icon: const Icon(Icons.skip_next, color: green), onPressed: () => go(1)),
+        ]);
+      }),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        IconButton(icon: Icon(Icons.repeat, color: repeat ? gold : Colors.grey), onPressed: () => setState(() => repeat = !repeat)),
+        IconButton(icon: const Icon(Icons.shuffle), onPressed: () => go(math.Random().nextInt(113) + 1)),
+        IconButton(icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: gold), onPressed: () async { await p.setBool('fav$s', !fav); setState(() {}); }),
+        IconButton(icon: const Icon(Icons.download), onPressed: () => downloadAll(reciter)),
+      ]),
+      ValueListenableBuilder(valueListenable: progress, builder: (c, v, _) => Text(v ?? 'زر التحميل ينزّل القرآن كاملاً بصوت الشيخ', textAlign: TextAlign.center)),
+      card(ExpansionTile(leading: const Icon(Icons.list), title: const Text('قائمة تشغيل السور'), children: [
+        SizedBox(height: 260, child: ListView.builder(itemCount: 114, itemBuilder: (c, i) => ListTile(dense: true, selected: i + 1 == s,
+            title: Text('${i + 1}. ${q.getSurahNameArabic(i + 1)}'), onTap: () => go(i + 1 - s))))])),
+    ]));
+  }
 }
 
 ImageProvider bgImage() {
@@ -704,41 +811,36 @@ class Compass extends StatelessWidget {
       final heading = math.atan2(-m.data!.x, m.data!.y) * 180 / math.pi;
       final diff = (qibla - heading + 540) % 360 - 180;
       final ok = diff.abs() < 5;
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 280, height: 280, decoration: BoxDecoration(shape: BoxShape.circle, color: green, border: Border.all(color: ok ? Colors.greenAccent : gold, width: 8)),
-          child: Transform.rotate(angle: diff * math.pi / 180, child: const Column(children: [
-            Text('🕋', style: TextStyle(fontSize: 48)), Icon(Icons.navigation, color: gold, size: 120)]))),
-        const SizedBox(height: 20),
-        Text(ok ? 'أنت باتجاه القبلة' : 'أدر الهاتف حتى يشير السهم لأعلى', style: const TextStyle(fontSize: 20)),
-        const Text('ضع الهاتف مستوياً بعيداً عن المعادن'),
+      return Container(color: const Color(0xFF0F3D28), width: double.infinity, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Padding(padding: const EdgeInsets.all(16), child: Transform.rotate(angle: diff * math.pi / 180, child: Image.asset('assets/ui/compass.png'))),
+        const SizedBox(height: 24),
+        Text(ok ? 'أنت باتجاه القبلة' : 'أدر الهاتف حتى يشير السهم لأعلى', style: TextStyle(color: ok ? Colors.greenAccent : Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('ضع الهاتف مستوياً بعيداً عن المعادن', style: TextStyle(color: gold, fontSize: 16)),
       ]));
     }));
   }
 }
 
-Map<String, List<(String, int)>> allAzkar = azkar;
-Future<void> loadAzkar() async {
-  try {
-    final data = jsonDecode(await rootBundle.loadString('assets/adhkar.json')) as List;
-    if (data.isEmpty) return;
-    allAzkar = {for (final x in data) x['category'] as String: [for (final z in x['array']) (z['text'] as String, int.tryParse('${z['count']}') ?? 1)]};
-  } catch (e) { debugPrint('$e'); }
-}
-
-const azkar = {
-  'أذكار الصباح': [('أصبحنا وأصبح الملك لله، والحمد لله', 1), ('سبحان الله وبحمده', 100), ('أعوذ بكلمات الله التامات من شر ما خلق', 3)],
-  'أذكار المساء': [('أمسينا وأمسى الملك لله، والحمد لله', 1), ('بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم', 3), ('أعوذ بكلمات الله التامات من شر ما خلق', 3)],
-  'أذكار بعد الصلاة': [('أستغفر الله', 3), ('سبحان الله', 33), ('الحمد لله', 33), ('الله أكبر', 33)],
-  'أذكار النوم والاستيقاظ': [('باسمك اللهم أموت وأحيا', 1), ('الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور', 1)],
-};
-
-class Azkar extends StatelessWidget {
+class Azkar extends StatefulWidget {
   const Azkar({super.key});
   @override
-  Widget build(BuildContext c) => page('الأذكار اليومية', ListView(children: [
-    for (final e in allAzkar.entries) card(ListTile(leading: icon('f13'), title: Text(e.key),
-      onTap: () => open(c, Zikr(e.key, e.value))))
-  ]));
+  State<Azkar> createState() => _Azkar();
+}
+
+class _Azkar extends State<Azkar> {
+  String find = '';
+  @override
+  Widget build(BuildContext c) {
+    final list = allAzkar.entries.where((e) => e.key.contains(find)).toList();
+    return page('الأذكار والأدعية', Column(children: [
+      Padding(padding: const EdgeInsets.all(8), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث عن ذكر أو دعاء...', border: OutlineInputBorder()),
+          onChanged: (v) => setState(() => find = v.trim()))),
+      Expanded(child: GridView.count(crossAxisCount: 2, children: [for (final e in list) InkWell(onTap: () => open(c, Zikr(e.key, e.value)),
+        child: card(Padding(padding: const EdgeInsets.all(8), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          icon('f13', 52), Text(e.key, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.bold)), Text('${e.value.length} ذكر')]))))])),
+    ]));
+  }
 }
 
 class Zikr extends StatefulWidget {
@@ -770,12 +872,12 @@ class _Sebha extends State<Sebha> {
   int n = 0, total = p.getInt('total') ?? 0;
   String word = 'سبحان الله';
   @override
-  Widget build(BuildContext c) => Scaffold(backgroundColor: green, appBar: AppBar(title: const Text('السبحة الإلكترونية')),
+  Widget build(BuildContext c) => Scaffold(backgroundColor: green, appBar: AppBar(title: const Text('السبحة الإلكترونية'), flexibleSpace: header),
     body: Center(child: SingleChildScrollView(child: Column(children: [
       Text('مجموع التسبيحات: $total', style: const TextStyle(color: Colors.white)),
       const SizedBox(height: 24),
       SizedBox.square(dimension: 200, child: Stack(fit: StackFit.expand, children: [
-        CircularProgressIndicator(value: (n % 33) / 33, strokeWidth: 10, color: gold, backgroundColor: Colors.white24),
+        CustomPaint(painter: Beads(n == 0 ? 0 : (n - 1) % 33 + 1)),
         Center(child: Text('$n', style: const TextStyle(color: gold, fontSize: 56))),
       ])),
       Text(word, style: const TextStyle(color: gold, fontSize: 28, height: 3)),
@@ -783,21 +885,49 @@ class _Sebha extends State<Sebha> {
         onPressed: () { HapticFeedback.lightImpact(); setState(() { n++; total++; }); p.setInt('total', total); },
         child: const Text('اضغط للتسبيح')),
       TextButton(onPressed: () => setState(() => n = 0), child: const Text('إعادة ضبط', style: TextStyle(color: Colors.white))),
-      Wrap(spacing: 8, children: [for (final w in ['سبحان الله', 'الحمد لله', 'الله أكبر', 'أستغفر الله'])
+      Wrap(spacing: 8, children: [for (final w in ['سبحان الله', 'الحمد لله', 'الله أكبر', 'أستغفر الله', 'سبحان الله وبحمده', 'لا إله إلا الله'])
         ChoiceChip(label: Text(w), selected: word == w, onSelected: (_) => setState(() { word = w; n = 0; }))]),
     ]))));
 }
 
+class Beads extends CustomPainter {
+  final int n;
+  Beads(this.n);
+  @override
+  void paint(Canvas canvas, Size s) {
+    final mid = s.center(Offset.zero);
+    for (var i = 0; i < 33; i++) {
+      final a = i * 2 * math.pi / 33 - math.pi / 2;
+      canvas.drawCircle(mid + Offset(math.cos(a), math.sin(a)) * (s.width / 2), 7, Paint()..color = i < n ? gold : Colors.white24);
+    }
+  }
+  @override
+  bool shouldRepaint(Beads old) => old.n != n;
+}
+
 class Settings extends StatelessWidget {
   const Settings({super.key});
+  Widget row(IconData i, String title, String sub, VoidCallback tap) =>
+      ListTile(leading: Icon(i, color: green), title: Text(title), subtitle: Text(sub), trailing: const Icon(Icons.chevron_right), onTap: tap);
+  Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)));
   @override
-  Widget build(BuildContext c) => page('الإعدادات', ListView(padding: const EdgeInsets.all(8), children: [
-    card(SwitchListTile(title: const Text('تنبيهات الأذان'), value: p.getBool('notify') ?? true, onChanged: (v) => save('notify', v))),
-    card(ListTile(leading: icon('f23'), title: const Text('الموقع وطريقة الحساب'), onTap: () => open(c, const Adjust()))),
-    card(ListTile(leading: icon('f11'), title: const Text('خلفيات وأصوات الأذان'), onTap: () => open(c, const Sounds()))),
-    card(ListTile(leading: const Icon(Icons.support_agent, color: green), title: const Text('الدعم عبر واتساب'), subtitle: const Text('01156595034'),
-      onTap: () => link('https://wa.me/201156595034'))),
-    card(ListTile(leading: const Icon(Icons.system_update, color: green), title: const Text('التحقق من التحديثات'), onTap: () => checkUpdate(c, manual: true))),
-    const Padding(padding: EdgeInsets.all(20), child: Text('الإصدار $version', textAlign: TextAlign.center)),
+  Widget build(BuildContext c) => page('الإعدادات', ListView(children: [
+    head('إعدادات الصلاة والأذان'),
+    card(Column(children: [
+      row(Icons.access_time, 'طريقة حساب المواقيت', p.getString('method') ?? 'الهيئة المصرية', () => open(c, const Adjust())),
+      row(Icons.volume_up, 'صوت الأذان والتنبيهات', 'مؤذن لكل صلاة', () => open(c, const Sounds())),
+      row(Icons.video_library, 'خلفيات وفيديو الأذان', 'لكل فرض', () => open(c, const Backgrounds())),
+      row(Icons.location_on_outlined, 'الموقع', (p.getBool('gps') ?? false) ? 'تلقائي (GPS)' : '$city، $country', () => open(c, const Adjust())),
+      row(Icons.explore_outlined, 'القبلة', 'البوصلة', () => open(c, const Compass())),
+      row(Icons.calendar_month, 'التقويم', 'هجري وميلادي', () => open(c, const Calendar())),
+      SwitchListTile(title: const Text('تنبيهات الأذان'), value: p.getBool('notify') ?? true, onChanged: (v) => save('notify', v)),
+      SwitchListTile(title: const Text('التذكير قبل الأذان'), subtitle: const Text('15 دقيقة قبل الصلاة'), value: p.getBool('pre') ?? false, onChanged: (v) => save('pre', v)),
+    ])),
+    head('الدعم والمساعدة'),
+    card(Column(children: [
+      row(Icons.chat, 'الدعم عبر واتساب', '01156595034', () => link('https://wa.me/201156595034')),
+      row(Icons.download, 'التحقق من التحديثات', 'الإصدار $version', () => checkUpdate(c, manual: true)),
+    ])),
+    const Padding(padding: EdgeInsets.all(16), child: Text('التطبيق مجاني للجميع', textAlign: TextAlign.center)),
   ]));
 }
