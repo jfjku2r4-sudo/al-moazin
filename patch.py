@@ -51,6 +51,11 @@ class MainActivity : FlutterActivity() {
                     manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(call.argument<Int>("id")!!))
                     result.success(null)
                 }
+                "awake" -> {
+                    val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
+                    result.success(null)
+                }
                 "allowed" -> result.success(Settings.canDrawOverlays(this))
                 "ask" -> {
                     startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + packageName)))
