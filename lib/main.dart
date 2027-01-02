@@ -24,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 const version = String.fromEnvironment('VERSION', defaultValue: '1.0.0');
 const repo = String.fromEnvironment('REPO');
-const green = Color(0xFF0F4D36), gold = Color(0xFFC9A24B), cream = Color(0xFFF9F5EA);
+const green = Color(0xFF0E4534), gold = Color(0xFFD4AF37), cream = Color(0xFFF9F6EC);
 late SharedPreferences p;
 final player = AudioPlayer();
 final noti = FlutterLocalNotificationsPlugin();
@@ -187,7 +187,7 @@ void toast(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(Sna
 Future<void> link(String u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
 Widget icon(String n, [double s = 40]) => Image.asset('assets/I/$n.png', width: s, height: s);
 const header = SizedBox.expand(child: Image(image: AssetImage('assets/ui/header.jpg'), fit: BoxFit.cover));
-const dark = Color(0xFF0B3D26);
+const dark = Color(0xFF0A3A2B);
 PreferredSizeWidget bar(String title, [List<Widget>? actions]) => AppBar(title: Text(title), actions: actions, flexibleSpace: header,
     shape: const Border(bottom: BorderSide(color: gold, width: 2)));
 Widget page(String title, Widget body) => Scaffold(appBar: bar(title), body: body);
@@ -446,6 +446,76 @@ class Adjust extends StatelessWidget {
   });
 }
 
+const online = {
+  'أحمد النفيس': 'a1.mp3', 'حافظ مصطفى أوزجان': 'a2.mp3', 'مشاري العفاسي - دبي': 'a4.mp3',
+  'مشاري العفاسي 2': 'a7.mp3', 'مشاري العفاسي 3': 'a9.mp3', 'منصور الزهراني': 'a11-mansour-al-zahrani.mp3',
+};
+
+// saves a file from the internet into the app so it works offline
+Future<void> saveOnline(String url, String fileName) async {
+  final dir = (await getApplicationDocumentsDirectory()).path;
+  final r = await http.Client().send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 30));
+  if (r.statusCode != 200) throw Exception(r.statusCode);
+  final part = File('$dir/part_$fileName');
+  await r.stream.pipe(part.openWrite());
+  await part.rename('$dir/$fileName');
+  await loadCustom();
+}
+
+class DownloadTile extends StatefulWidget {
+  final String title, url, fileName;
+  final VoidCallback done;
+  const DownloadTile(this.title, this.url, this.fileName, this.done, {super.key});
+  @override
+  State<DownloadTile> createState() => _DownloadTile();
+}
+
+class _DownloadTile extends State<DownloadTile> {
+  bool busy = false;
+  @override
+  Widget build(BuildContext c) {
+    final have = custom.containsKey(widget.title) || customVideos.containsKey(widget.title);
+    return card(ListTile(leading: const Icon(Icons.cloud_download_outlined, color: green),
+      title: Text(widget.title), subtitle: Text(have ? 'محمّل ويعمل بدون نت' : 'اضغط زر التحميل'),
+      trailing: busy ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator())
+          : have ? const Icon(Icons.check_circle, color: gold)
+          : IconButton(icon: const Icon(Icons.download, color: green), onPressed: () async {
+              setState(() => busy = true);
+              try {
+                await saveOnline(widget.url, widget.fileName);
+                widget.done();
+              } catch (_) {
+                if (c.mounted) toast(c, 'تعذر التحميل، تأكد من الإنترنت');
+              }
+              if (mounted) setState(() => busy = false);
+            })));
+  }
+}
+
+// videos come from the "videos" folder of the app's GitHub repository
+class VideoStore extends StatefulWidget {
+  final VoidCallback done;
+  const VideoStore(this.done, {super.key});
+  @override
+  State<VideoStore> createState() => _VideoStore();
+}
+
+class _VideoStore extends State<VideoStore> {
+  late final Future<List> list = http.get(Uri.parse('https://api.github.com/repos/$repo/contents/videos')).then((r) {
+    if (r.statusCode != 200) throw Exception(r.statusCode);
+    return (jsonDecode(r.body) as List).where((f) => '${f['name']}'.endsWith('.mp4')).toList();
+  });
+
+  @override
+  Widget build(BuildContext c) => page('تحميل فيديوهات', FutureBuilder(future: list, builder: (c, snap) {
+    if (snap.hasError) return const Center(child: Text('لا توجد فيديوهات متاحة الآن'));
+    if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+    return ListView(children: [
+      for (final f in snap.data!) DownloadTile('${f['name']}'.replaceAll('.mp4', ''), f['download_url'],
+          'vid_${'${f['name']}'.replaceAll('.mp4', '')}', widget.done)]);
+  }));
+}
+
 class Sounds extends StatefulWidget {
   const Sounds({super.key});
   @override
@@ -502,6 +572,9 @@ class _Sounds extends State<Sounds> {
       trailing: Icon(choice(prayer) == k ? Icons.check_circle : Icons.circle_outlined, color: gold),
       onTap: () async { await save('snd$prayer', k); if (mounted) setState(() {}); })),
     TextButton(onPressed: player.stop, child: const Text('إيقاف المعاينة')),
+    const Padding(padding: EdgeInsets.all(12), child: Text('مؤذنون للتحميل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
+    for (final e in online.entries) DownloadTile(e.key, 'https://cdn.aladhan.com/audio/adhans/${e.value}', 'azan_${e.key}', () { setState(() {}); analyze(custom[e.key]!); }),
+    const Text('التسجيلات من AlAdhan.com / Islamic Network، وحقوقها للمؤذنين', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
     card(ListTile(leading: const Icon(Icons.folder_open), title: const Text('إضافة أذان من الهاتف'), onTap: pick)),
     card(ListTile(leading: const Icon(Icons.download), title: const Text('تحميل أذان من رابط'), onTap: download)),
   ]));
@@ -549,51 +622,6 @@ Future<Map<String, String>> loadQuran() async => _quran ??= {
 
 const marks = [Color(0x66FFEB3B), Color(0x664CAF50), Color(0x6603A9F4), Color(0x66E91E63)];
 
-// Madani mushaf page images (Quran for Android / quran images project), downloaded once then kept offline
-Future<File> pageImage(int n) async {
-  final name = 'page${'$n'.padLeft(3, '0')}.png';
-  final dir = await Directory('${(await getApplicationDocumentsDirectory()).path}/mushaf').create(recursive: true);
-  final file = File('${dir.path}/$name');
-  if (await file.exists()) return file;
-  final r = await http.get(Uri.parse('https://android.quran.com/data/width_1024/$name')).timeout(const Duration(seconds: 30));
-  if (r.statusCode != 200) throw Exception(r.statusCode);
-  final part = await File('${file.path}.part').writeAsBytes(r.bodyBytes);
-  return part.rename(file.path);
-}
-
-final pagesProgress = ValueNotifier<String?>(null);
-Future<void> downloadPages() async {
-  if (pagesProgress.value?.startsWith('جار') ?? false) return;
-  var failed = 0;
-  for (var n = 1; n <= 604; n++) {
-    pagesProgress.value = 'جار تحميل المصحف: $n / 604';
-    try { await pageImage(n); } catch (_) { failed++; }
-  }
-  pagesProgress.value = failed == 0 ? 'المصحف كامل محفوظ' : 'تعذر تحميل $failed صفحة، أعد المحاولة';
-}
-
-class MushafPage extends StatefulWidget {
-  final int n;
-  const MushafPage(this.n, {super.key});
-  @override
-  State<MushafPage> createState() => _MushafPage();
-}
-
-class _MushafPage extends State<MushafPage> {
-  late Future<File> file = pageImage(widget.n);
-  @override
-  Widget build(BuildContext c) => FutureBuilder(future: file, builder: (c, snap) {
-    if (snap.hasError) {
-      return Center(child: TextButton(onPressed: () => setState(() { file = pageImage(widget.n); }),
-          child: const Text('تعذر تحميل الصفحة، تأكد من الإنترنت واضغط هنا', style: TextStyle(color: Colors.white))));
-    }
-    if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: gold));
-    // black page with white text: invert colors, keep transparency
-    return ColorFiltered(colorFilter: const ColorFilter.matrix([-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]),
-        child: Image.file(snap.data!, fit: BoxFit.contain, width: double.infinity, height: double.infinity));
-  });
-}
-
 class Reader extends StatefulWidget {
   final int s;
   final int? page;
@@ -610,70 +638,8 @@ class _Reader extends State<Reader> {
   void initState() { super.initState(); keepAwake(true); }
   @override
   void dispose() { keepAwake(false); pages.dispose(); super.dispose(); }
-  bool images = p.getBool('images') ?? true;
-  bool bars = false;
-  late int current = widget.page ?? q.getPageNumber(widget.s, 1);
-  void mode(bool v) {
-    p.setBool('images', v);
-    setState(() => images = v);
-  }
-
-  Widget picture(BuildContext c) => Scaffold(backgroundColor: Colors.black,
-    appBar: bars ? bar('صفحة $current', [
-      IconButton(tooltip: 'حفظ علامة', icon: const Icon(Icons.bookmark_add), onPressed: () { p.setInt('page', current); toast(c, 'تم حفظ علامة الصفحة'); }),
-      IconButton(tooltip: 'الذهاب للعلامة', icon: const Icon(Icons.bookmarks), onPressed: () {
-        final m = p.getInt('page');
-        m == null ? toast(c, 'لا توجد علامة') : pages.jumpToPage(m - 1);
-      }),
-      IconButton(tooltip: 'تحميل المصحف', icon: const Icon(Icons.download), onPressed: downloadPages),
-      IconButton(tooltip: 'نص للتحديد', icon: const Icon(Icons.text_fields), onPressed: () => mode(false)),
-    ]) : null,
-    body: SafeArea(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => bars = !bars),
-      child: Column(children: [
-        Expanded(child: PageView.builder(controller: pages, itemCount: 604,
-            onPageChanged: (i) => setState(() { current = i + 1; surah = q.getPageData(i + 1).first['surah']; }),
-            itemBuilder: (c, i) => MushafPage(i + 1))),
-        ValueListenableBuilder(valueListenable: pagesProgress, builder: (c, v, _) => v == null || !bars
-            ? const SizedBox() : Text(v, style: const TextStyle(color: gold))),
-      ]))));
-
-  void menu(int s, int v) => showModalBottomSheet(context: context, builder: (d) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const SizedBox(height: 16),
-    Text('سورة ${q.getSurahNameArabic(s)} - آية $v'),
-    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      for (final m in marks) IconButton(iconSize: 40, icon: Icon(Icons.circle, color: m.withAlpha(255)),
-        onPressed: () async { await p.setInt('h$s:$v', m.toARGB32()); if (d.mounted) Navigator.pop(d); setState(() {}); }),
-      IconButton(iconSize: 40, icon: const Icon(Icons.format_color_reset),
-        onPressed: () async { await p.remove('h$s:$v'); if (d.mounted) Navigator.pop(d); setState(() {}); }),
-    ]),
-    ListTile(leading: const Icon(Icons.bookmark_add, color: gold), title: const Text('حفظ علامة على الآية'),
-      onTap: () { p.setString('ayah', '$s:$v'); Navigator.pop(d); setState(() {}); }),
-  ])));
-
-  Widget pageOf(Map<String, String> text, int n) => SingleChildScrollView(padding: const EdgeInsets.all(8), child: Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(border: Border.all(color: gold, width: 3), borderRadius: BorderRadius.circular(8)),
-    child: Column(children: [
-      for (final seg in q.getPageData(n)) ...[
-        if (seg['start'] == 1) ...[
-          Container(width: double.infinity, margin: const EdgeInsets.symmetric(vertical: 8), padding: const EdgeInsets.all(6), decoration: BoxDecoration(gradient: const LinearGradient(colors: [green, Color(0xFF1C7A52), green]), borderRadius: BorderRadius.circular(10), border: Border.all(color: gold, width: 3)),
-            child: Text('سورة ${q.getSurahNameArabic(seg['surah'])}', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: size))),
-          if (seg['surah'] != 1 && seg['surah'] != 9) Text(q.basmala, style: TextStyle(fontSize: size)),
-        ],
-        Text.rich(TextSpan(children: [
-          for (int v = seg['start']; v <= seg['end']; v++) TextSpan(
-            text: '${text['${seg['surah']}:$v']} ${p.getString('ayah') == '${seg['surah']}:$v' ? '🔖' : ''}${q.getVerseEndSymbol(v)} ',
-            style: TextStyle(backgroundColor: p.getInt('h${seg['surah']}:$v') == null ? null : Color(p.getInt('h${seg['surah']}:$v')!)),
-            recognizer: TapGestureRecognizer()..onTap = () => menu(seg['surah'], v)),
-        ]), textAlign: TextAlign.justify, style: TextStyle(fontSize: size, height: 2.1, color: Colors.black)),
-      ],
-      Text('$n', style: const TextStyle(color: green)),
-    ])));
-
-  @override
-  Widget build(BuildContext c) => images ? picture(c) : Scaffold(
+  Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(flexibleSpace: header, title: Text('سورة ${q.getSurahNameArabic(surah)}'), actions: [
-      IconButton(tooltip: 'مصحف', icon: const Icon(Icons.auto_stories), onPressed: () => mode(true)),
       IconButton(icon: const Icon(Icons.bookmarks), onPressed: () {
         final m = p.getString('ayah')?.split(':');
         if (m == null) return toast(c, 'لا توجد علامة');
@@ -836,6 +802,7 @@ class _Backgrounds extends State<Backgrounds> {
     drop('طريقة ظهور نص الأذان', style, styles, 'anim'),
     for (var i = 0; i < 6; i++)
       if (i != 1) drop('فيديو ${names[i]}', videoChoice(i), [rnd, ...videos.keys], 'vid$i'),
+    card(ListTile(leading: const Icon(Icons.cloud_download_outlined), title: const Text('تحميل فيديوهات من النت'), onTap: () => open(c, VideoStore(() => setState(() {}))))),
     card(ListTile(leading: const Icon(Icons.video_library), title: const Text('إضافة فيديو من الهاتف'), onTap: add)),
     card(ListTile(leading: const Icon(Icons.timer, color: green), title: const Text('ضبط النص مع صوت المؤذن'), trailing: const Icon(Icons.chevron_right), onTap: () => open(c, const SyncTool()))),
     card(ListTile(title: Text('تقديم النص وقت الأذان: ${(p.getDouble('offset') ?? 0).toStringAsFixed(1)} ثانية'),
