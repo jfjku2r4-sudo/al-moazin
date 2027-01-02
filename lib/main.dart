@@ -162,7 +162,7 @@ Future<void> open(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRou
 void toast(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s)));
 Future<void> link(String u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
 Widget icon(String n, [double s = 40]) => Image.asset('assets/I/$n.png', width: s, height: s);
-const header = Image(image: AssetImage('assets/ui/header.jpg'), fit: BoxFit.cover);
+const header = SizedBox.expand(child: Image(image: AssetImage('assets/ui/header.jpg'), fit: BoxFit.cover));
 const dark = Color(0xFF0B3D26);
 PreferredSizeWidget bar(String title, [List<Widget>? actions]) => AppBar(title: Text(title), actions: actions, flexibleSpace: header,
     shape: const Border(bottom: BorderSide(color: gold, width: 2)));
@@ -521,6 +521,51 @@ Future<Map<String, String>> loadQuran() async => _quran ??= {
 
 const marks = [Color(0x66FFEB3B), Color(0x664CAF50), Color(0x6603A9F4), Color(0x66E91E63)];
 
+// Madani mushaf page images (Quran for Android / quran images project), downloaded once then kept offline
+Future<File> pageImage(int n) async {
+  final name = 'page${'$n'.padLeft(3, '0')}.png';
+  final dir = await Directory('${(await getApplicationDocumentsDirectory()).path}/mushaf').create(recursive: true);
+  final file = File('${dir.path}/$name');
+  if (await file.exists()) return file;
+  final r = await http.get(Uri.parse('https://android.quran.com/data/width_1024/$name')).timeout(const Duration(seconds: 30));
+  if (r.statusCode != 200) throw Exception(r.statusCode);
+  final part = await File('${file.path}.part').writeAsBytes(r.bodyBytes);
+  return part.rename(file.path);
+}
+
+final pagesProgress = ValueNotifier<String?>(null);
+Future<void> downloadPages() async {
+  if (pagesProgress.value?.startsWith('جار') ?? false) return;
+  var failed = 0;
+  for (var n = 1; n <= 604; n++) {
+    pagesProgress.value = 'جار تحميل المصحف: $n / 604';
+    try { await pageImage(n); } catch (_) { failed++; }
+  }
+  pagesProgress.value = failed == 0 ? 'المصحف كامل محفوظ' : 'تعذر تحميل $failed صفحة، أعد المحاولة';
+}
+
+class MushafPage extends StatefulWidget {
+  final int n;
+  const MushafPage(this.n, {super.key});
+  @override
+  State<MushafPage> createState() => _MushafPage();
+}
+
+class _MushafPage extends State<MushafPage> {
+  late Future<File> file = pageImage(widget.n);
+  @override
+  Widget build(BuildContext c) => FutureBuilder(future: file, builder: (c, snap) {
+    if (snap.hasError) {
+      return Center(child: TextButton(onPressed: () => setState(() { file = pageImage(widget.n); }),
+          child: const Text('تعذر تحميل الصفحة، تأكد من الإنترنت واضغط هنا', style: TextStyle(color: Colors.white))));
+    }
+    if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: gold));
+    // black page with white text: invert colors, keep transparency
+    return ColorFiltered(colorFilter: const ColorFilter.matrix([-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]),
+        child: Image.file(snap.data!, fit: BoxFit.contain, width: double.infinity, height: double.infinity));
+  });
+}
+
 class Reader extends StatefulWidget {
   final int s;
   final int? page;
@@ -533,6 +578,32 @@ class _Reader extends State<Reader> {
   late final pages = PageController(initialPage: (widget.page ?? q.getPageNumber(widget.s, 1)) - 1);
   late int surah = widget.s;
   double size = p.getDouble('font') ?? 22;
+  bool images = p.getBool('images') ?? true;
+  bool bars = false;
+  late int current = widget.page ?? q.getPageNumber(widget.s, 1);
+  void mode(bool v) {
+    p.setBool('images', v);
+    setState(() => images = v);
+  }
+
+  Widget picture(BuildContext c) => Scaffold(backgroundColor: Colors.black,
+    appBar: bars ? bar('صفحة $current', [
+      IconButton(tooltip: 'حفظ علامة', icon: const Icon(Icons.bookmark_add), onPressed: () { p.setInt('page', current); toast(c, 'تم حفظ علامة الصفحة'); }),
+      IconButton(tooltip: 'الذهاب للعلامة', icon: const Icon(Icons.bookmarks), onPressed: () {
+        final m = p.getInt('page');
+        m == null ? toast(c, 'لا توجد علامة') : pages.jumpToPage(m - 1);
+      }),
+      IconButton(tooltip: 'تحميل المصحف', icon: const Icon(Icons.download), onPressed: downloadPages),
+      IconButton(tooltip: 'نص للتحديد', icon: const Icon(Icons.text_fields), onPressed: () => mode(false)),
+    ]) : null,
+    body: SafeArea(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => bars = !bars),
+      child: Column(children: [
+        Expanded(child: PageView.builder(controller: pages, itemCount: 604,
+            onPageChanged: (i) => setState(() { current = i + 1; surah = q.getPageData(i + 1).first['surah']; }),
+            itemBuilder: (c, i) => MushafPage(i + 1))),
+        ValueListenableBuilder(valueListenable: pagesProgress, builder: (c, v, _) => v == null || !bars
+            ? const SizedBox() : Text(v, style: const TextStyle(color: gold))),
+      ]))));
 
   void menu(int s, int v) => showModalBottomSheet(context: context, builder: (d) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
     const SizedBox(height: 16),
@@ -568,8 +639,9 @@ class _Reader extends State<Reader> {
     ])));
 
   @override
-  Widget build(BuildContext c) => Scaffold(
+  Widget build(BuildContext c) => images ? picture(c) : Scaffold(
     appBar: AppBar(flexibleSpace: header, title: Text('سورة ${q.getSurahNameArabic(surah)}'), actions: [
+      IconButton(tooltip: 'مصحف', icon: const Icon(Icons.auto_stories), onPressed: () => mode(true)),
       IconButton(icon: const Icon(Icons.bookmarks), onPressed: () {
         final m = p.getString('ayah')?.split(':');
         if (m == null) return toast(c, 'لا توجد علامة');
