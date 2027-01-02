@@ -121,6 +121,11 @@ List<DateTime> times(DateTime day) {
 }
 
 const native = MethodChannel('adhan');
+int _awake = 0; // screens that currently need the display on
+void keepAwake(bool on) {
+  _awake = on ? _awake + 1 : (_awake > 0 ? _awake - 1 : 0);
+  native.invokeMethod('awake', _awake > 0);
+}
 
 Future<void> askOverlay(BuildContext c) async {
   if (await native.invokeMethod<bool>('allowed') ?? false) {
@@ -601,6 +606,10 @@ class _Reader extends State<Reader> {
   late final pages = PageController(initialPage: (widget.page ?? q.getPageNumber(widget.s, 1)) - 1);
   late int surah = widget.s;
   double size = p.getDouble('font') ?? 22;
+  @override
+  void initState() { super.initState(); keepAwake(true); }
+  @override
+  void dispose() { keepAwake(false); pages.dispose(); super.dispose(); }
   bool images = p.getBool('images') ?? true;
   bool bars = false;
   late int current = widget.page ?? q.getPageNumber(widget.s, 1);
@@ -993,6 +1002,32 @@ class _AdhanScreen extends State<AdhanScreen> {
     super.initState();
     startVideo();
     startWords();
+    holdScreen();
+  }
+
+  Timer? release;
+  bool holding = false;
+  void letSleep() {
+    if (!holding) return;
+    holding = false;
+    keepAwake(false);
+  }
+
+  // keeps the display on until the adhan recording ends
+  Future<void> holdScreen() async {
+    holding = true;
+    keepAwake(true);
+    var length = const Duration(minutes: 6);
+    final probe = AudioPlayer();
+    try {
+      final a = widget.audio;
+      await probe.setSource(a.startsWith('assets/') ? AssetSource(a.substring(7)) : DeviceFileSource(a));
+      length = await probe.getDuration() ?? length;
+    } catch (_) {}
+    await probe.dispose();
+    if (!mounted) return;
+    final left = length - DateTime.now().difference(widget.at) + const Duration(seconds: 3);
+    release = Timer(left.isNegative ? Duration.zero : left, letSleep);
   }
 
   Future<void> startVideo() async {
@@ -1044,7 +1079,7 @@ class _AdhanScreen extends State<AdhanScreen> {
   }
 
   @override
-  void dispose() { timer?.cancel(); video?.dispose(); super.dispose(); }
+  void dispose() { release?.cancel(); letSleep(); timer?.cancel(); video?.dispose(); super.dispose(); }
 
   Widget caption() {
     const shadow = [Shadow(blurRadius: 12), Shadow(blurRadius: 4)];
