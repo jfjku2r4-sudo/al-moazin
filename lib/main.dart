@@ -499,6 +499,12 @@ class _QuranList extends State<QuranList> {
   }
 }
 
+Map<String, String>? _quran;
+Future<Map<String, String>> loadQuran() async => _quran ??= {
+      for (final v in jsonDecode(await rootBundle.loadString('assets/quran.json'))['verses'])
+        v['verse_key'] as String: v['text_uthmani'] as String
+    };
+
 const marks = [Color(0x66FFEB3B), Color(0x664CAF50), Color(0x6603A9F4), Color(0x66E91E63)];
 
 class Reader extends StatefulWidget {
@@ -821,6 +827,23 @@ class Compass extends StatelessWidget {
     }));
   }
 }
+
+const azkar = {
+  'أذكار الصباح': [('أصبحنا وأصبح الملك لله، والحمد لله', 1), ('سبحان الله وبحمده', 100), ('أعوذ بكلمات الله التامات من شر ما خلق', 3)],
+  'أذكار المساء': [('أمسينا وأمسى الملك لله، والحمد لله', 1), ('بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم', 3), ('أعوذ بكلمات الله التامات من شر ما خلق', 3)],
+  'أذكار بعد الصلاة': [('أستغفر الله', 3), ('سبحان الله', 33), ('الحمد لله', 33), ('الله أكبر', 33)],
+  'أذكار النوم والاستيقاظ': [('باسمك اللهم أموت وأحيا', 1), ('الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور', 1)],
+};
+
+Map<String, List<(String, int)>> allAzkar = azkar;
+Future<void> loadAzkar() async {
+  try {
+    final data = jsonDecode(await rootBundle.loadString('assets/adhkar.json')) as List;
+    if (data.isEmpty) return;
+    allAzkar = {for (final x in data) x['category'] as String: [for (final z in x['array']) (z['text'] as String, int.tryParse('${z['count']}') ?? 1)]};
+  } catch (e) { debugPrint('$e'); }
+}
+
 
 class Azkar extends StatefulWidget {
   const Azkar({super.key});
