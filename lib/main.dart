@@ -7,6 +7,7 @@ import 'package:hijri/hijri_calendar.dart';
 import 'dart:math' as math;
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:video_player/video_player.dart';
+import 'package:just_waveform/just_waveform.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:adhan/adhan.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -157,7 +158,7 @@ Future<void> save(String k, Object v) async {
   await schedule();
 }
 
-void open(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
+Future<void> open(BuildContext c, Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
 void toast(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s)));
 Future<void> link(String u) => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
 Widget icon(String n, [double s = 40]) => Image.asset('assets/I/$n.png', width: s, height: s);
@@ -432,6 +433,9 @@ class _Sounds extends State<Sounds> {
       await action((await getApplicationDocumentsDirectory()).path);
       await loadCustom();
       if (mounted) setState(() {});
+      for (final path in custom.values) {
+        await analyze(path);
+      }
     } catch (_) {
       if (mounted) toast(context, 'تعذرت إضافة الصوت');
     }
@@ -729,6 +733,9 @@ class _Backgrounds extends State<Backgrounds> {
     for (var i = 0; i < 6; i++)
       if (i != 1) drop('فيديو ${names[i]}', videoChoice(i), [rnd, ...videos.keys], 'vid$i'),
     card(ListTile(leading: const Icon(Icons.video_library), title: const Text('إضافة فيديو من الهاتف'), onTap: add)),
+    card(ListTile(leading: const Icon(Icons.timer, color: green), title: const Text('ضبط النص مع صوت المؤذن'), trailing: const Icon(Icons.chevron_right), onTap: () => open(c, const SyncTool()))),
+    card(ListTile(title: Text('تقديم النص وقت الأذان: ${(p.getDouble('offset') ?? 0).toStringAsFixed(1)} ثانية'),
+        subtitle: Slider(min: -5, max: 5, divisions: 20, value: p.getDouble('offset') ?? 0, onChanged: (v) async { await p.setDouble('offset', v); setState(() {}); }))),
     FilledButton(onPressed: () => open(c, AdhanScreen(0, 'معاينة شاشة الأذان', soundOf(0), DateTime.now())), child: const Text('معاينة')),
   ]));
 }
@@ -738,6 +745,122 @@ const phrases = [
   'أشهد أن محمداً رسول الله', 'أشهد أن محمداً رسول الله', 'حي على الصلاة', 'حي على الصلاة',
   'حي على الفلاح', 'حي على الفلاح', 'الله أكبر الله أكبر', 'لا إله إلا الله',
 ];
+
+class SyncTool extends StatefulWidget {
+  const SyncTool({super.key});
+  @override
+  State<SyncTool> createState() => _SyncTool();
+}
+
+class _SyncTool extends State<SyncTool> {
+  String sound = sounds.keys.first;
+  final marks = <double>[];
+  bool running = false;
+  List<String> get words => sound.contains('فجر')
+      ? [...phrases.take(10), 'الصلاة خير من النوم', 'الصلاة خير من النوم', ...phrases.skip(10)]
+      : phrases;
+  String get key => 'marks_${sounds[sound]!.split('/').last.replaceAll('.mp3', '')}';
+
+  Future<void> start() async {
+    final a = sounds[sound]!;
+    marks.clear();
+    await player.stop();
+    await player.play(a.startsWith('assets/') ? AssetSource(a.substring(7)) : DeviceFileSource(a));
+    if (mounted) setState(() => running = true);
+  }
+
+  Future<void> mark() async {
+    final at = await player.getCurrentPosition();
+    if (at == null || !mounted || marks.length >= words.length) return;
+    setState(() => marks.add(at.inMilliseconds / 1000));
+    if (marks.length == words.length) {
+      await p.setStringList(key, [for (final m in marks) '$m']);
+      if (mounted) toast(context, 'تم حفظ التوقيت');
+    }
+  }
+
+  @override
+  void dispose() { player.stop(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext c) => page('ضبط النص مع الصوت', Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+    DropdownButton<String>(isExpanded: true, value: sound, items: [for (final k in sounds.keys) DropdownMenuItem(value: k, child: Text(k))],
+        onChanged: (v) { player.stop(); setState(() { sound = v!; running = false; marks.clear(); }); }),
+    Text(p.getStringList(key) != null ? 'محفوظ لهذا المؤذن توقيت من ضبطك' : 'شغّل الأذان، واضغط الزر الكبير لحظة بداية كل جملة', textAlign: TextAlign.center),
+    Expanded(child: Center(child: Text(marks.length < words.length ? words[marks.length] : '✓', textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 34, color: green, fontWeight: FontWeight.bold)))),
+    Text('${marks.length} / ${words.length}'),
+    const SizedBox(height: 12),
+    FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, minimumSize: const Size.fromHeight(90)),
+        onPressed: running && marks.length < words.length ? mark : null, child: const Text('بدأت الجملة الآن', style: TextStyle(fontSize: 22))),
+    Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      TextButton(onPressed: start, child: const Text('تشغيل من البداية')),
+      TextButton(onPressed: marks.isEmpty ? null : () => setState(() => marks.removeLast()), child: const Text('تراجع')),
+      TextButton(onPressed: () async { await p.remove(key); setState(() {}); }, child: const Text('التوقيت الأصلي')),
+    ]),
+  ])));
+}
+
+// finds where each phrase starts from the pauses in the recording
+List<double>? splitPhrases(List<(double, double)> pauses, double total, int n) {
+  final length = total / n;
+  var best = <int, (double, List<double>)>{-1: (0, [0.5])};
+  for (var k = 1; k < n; k++) {
+    final next = <int, (double, List<double>)>{};
+    for (final e in best.entries) {
+      for (var x = e.key + 1; x < pauses.length; x++) {
+        final seg = pauses[x].$1 - e.value.$2.last;
+        final cost = e.value.$1 + math.pow((seg - length) / length, 2) - 0.6 * math.min(pauses[x].$2, 1.5);
+        if (!next.containsKey(x) || cost < next[x]!.$1) next[x] = (cost, [...e.value.$2, pauses[x].$1]);
+      }
+    }
+    best = next;
+  }
+  if (best.isEmpty) return null;
+  double end((double, List<double>) v) => v.$1 + math.pow((total - v.$2.last - length) / length, 2);
+  return best.values.reduce((a, b) => end(a) <= end(b) ? a : b).$2;
+}
+
+String markKey(String audio, int count) => 'auto_${audio.split('/').last}_$count';
+
+Future<void> analyze(String audio) async {
+  if (p.getStringList(markKey(audio, 12)) != null && p.getStringList(markKey(audio, 14)) != null) return;
+  try {
+    final dir = await getTemporaryDirectory();
+    var file = File(audio);
+    if (audio.startsWith('assets/')) {
+      final data = await rootBundle.load(audio);
+      file = await File('${dir.path}/analyze.mp3').writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    }
+    final done = await JustWaveform.extract(audioInFile: file, waveOutFile: File('${dir.path}/analyze.wave'),
+        zoom: const WaveformZoom.pixelsPerSecond(100)).firstWhere((x) => x.waveform != null).timeout(const Duration(seconds: 60));
+    final w = done.waveform!;
+    final loud = [for (var i = 0; i < w.length; i++) (w.getPixelMax(i) - w.getPixelMin(i)).toDouble()];
+    final peak = ([...loud]..sort())[(loud.length * .9).floor()];
+    final total = w.duration.inMilliseconds / 1000;
+    final perSecond = loud.length / total;
+    for (final n in [12, 14]) {
+      for (final (level, least) in const [(.08, .35), (.12, .25), (.2, .15), (.3, .1)]) {
+        final pauses = <(double, double)>[];
+        var from = -1;
+        for (var i = 0; i < loud.length; i++) {
+          if (loud[i] < peak * level) {
+            if (from < 0) from = i;
+          } else if (from >= 0) {
+            final len = (i - from) / perSecond, at = i / perSecond;
+            if (len >= least && at > 3 && at < total - 3) pauses.add((at, len));
+            from = -1;
+          }
+        }
+        final marks = splitPhrases(pauses, total, n);
+        if (marks != null) {
+          await p.setStringList(markKey(audio, n), [for (final m in marks) '$m']);
+          break;
+        }
+      }
+    }
+  } catch (e) { debugPrint('$e'); }
+}
 
 const timings = {
   'a1': [0.5, 15.8, 31.1, 47.6, 69.0, 86.3, 106.8, 123.6, 144.7, 161.1, 181.6, 191.2],
@@ -799,8 +922,13 @@ class _AdhanScreen extends State<AdhanScreen> {
 
   Future<void> startWords() async {
     final name = widget.audio.split('/').last.replaceAll('.mp3', '');
-    List<double>? marks = widget.audio.startsWith('assets/') ? timings[name] : null;
+    final saved = p.getStringList('marks_$name');
+    List<double>? marks = saved != null ? saved.map(double.parse).toList() : widget.audio.startsWith('assets/') ? timings[name] : null;
     if (marks == null || marks.length != words.length) {
+      await analyze(widget.audio);
+      marks = p.getStringList(markKey(widget.audio, words.length))?.map(double.parse).toList();
+    }
+    if (marks == null) {
       var total = 180.0;
       final probe = AudioPlayer();
       try {
@@ -814,7 +942,7 @@ class _AdhanScreen extends State<AdhanScreen> {
     if (!mounted) return;
     final times = marks;
     timer = Timer.periodic(const Duration(milliseconds: 150), (_) {
-      final sec = DateTime.now().difference(widget.at).inMilliseconds / 1000;
+      final sec = DateTime.now().difference(widget.at).inMilliseconds / 1000 + (p.getDouble('offset') ?? 0);
       final n = math.max(0, times.lastIndexWhere((m) => m <= sec));
       if (n != step) setState(() => step = n);
     });
@@ -899,15 +1027,34 @@ class Azkar extends StatefulWidget {
 
 class _Azkar extends State<Azkar> {
   String find = '';
+  String today(String t) => 'z$t${DateTime.now().toString().substring(0, 10)}';
+  IconData look(String t) => t.contains('صباح') ? Icons.wb_sunny : t.contains('مساء') ? Icons.nightlight : t.contains('النوم') ? Icons.bed
+      : t.contains('الصلاة') || t.contains('المسجد') ? Icons.mosque : t.contains('السفر') ? Icons.explore : Icons.menu_book;
+
   @override
   Widget build(BuildContext c) {
     final list = allAzkar.entries.where((e) => e.key.contains(find)).toList();
+    final all = allAzkar.entries.take(4);
+    final total = all.fold(0, (a, e) => a + e.value.length);
+    final done = all.fold(0, (a, e) => a + math.min(p.getInt(today(e.key)) ?? 0, e.value.length));
     return page('الأذكار والأدعية', Column(children: [
-      Padding(padding: const EdgeInsets.all(8), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث عن ذكر أو دعاء...', border: OutlineInputBorder()),
+      Padding(padding: const EdgeInsets.all(10), child: TextField(decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'ابحث عن ذكر أو دعاء...',
+          filled: true, fillColor: Colors.white, enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: gold))),
           onChanged: (v) => setState(() => find = v.trim()))),
-      Expanded(child: GridView.count(crossAxisCount: 2, children: [for (final e in list) InkWell(onTap: () => open(c, Zikr(e.key, e.value)),
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('حصن المسلم اليومي', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        Text('أتممت $done من $total ذكر', style: const TextStyle(color: gold)),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: total == 0 ? 0 : done / total, color: gold, backgroundColor: Colors.white24, minHeight: 8),
+      ])),
+      Expanded(child: GridView.count(crossAxisCount: 2, children: [for (final e in list) InkWell(
+        onTap: () async { await open(c, Zikr(e.key, e.value)); if (mounted) setState(() {}); },
         child: card(Padding(padding: const EdgeInsets.all(8), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          icon('f13', 52), Text(e.key, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.bold)), Text('${e.value.length} ذكر')]))))])),
+          CircleAvatar(radius: 28, backgroundColor: green, child: Icon(look(e.key), color: gold, size: 30)),
+          const SizedBox(height: 8),
+          Text(e.key, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('${p.getInt(today(e.key)) ?? 0} / ${e.value.length} ذكر', style: const TextStyle(fontSize: 12)),
+        ]))))])),
     ]));
   }
 }
@@ -927,7 +1074,10 @@ class _Zikr extends State<Zikr> {
     for (var i = 0; i < done.length; i++) card(ListTile(
       title: Text(widget.list[i].$1, style: const TextStyle(fontSize: 20, height: 1.8)),
       subtitle: Text('${done[i]} / ${widget.list[i].$2}'),
-      onTap: () => setState(() { if (done[i] < widget.list[i].$2) done[i]++; })))
+      onTap: () {
+        setState(() { if (done[i] < widget.list[i].$2) done[i]++; });
+        p.setInt('z${widget.title}${DateTime.now().toString().substring(0, 10)}', [for (var k = 0; k < done.length; k++) if (done[k] >= widget.list[k].$2) k].length);
+      }))
   ]));
 }
 
@@ -939,24 +1089,47 @@ class Sebha extends StatefulWidget {
 
 class _Sebha extends State<Sebha> {
   int n = 0, total = p.getInt('total') ?? 0;
-  String word = 'سبحان الله';
+  bool shake = true;
+  String word = 'سبحان الله وبحمده';
+  void tap() {
+    if (shake) HapticFeedback.mediumImpact();
+    setState(() { n++; total++; });
+    p.setInt('total', total);
+  }
+  Widget outline(IconData i, String t, VoidCallback f) => Expanded(child: Padding(padding: const EdgeInsets.all(6), child: OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold), minimumSize: const Size.fromHeight(46)),
+      onPressed: f, icon: Icon(i), label: Text(t))));
+
   @override
-  Widget build(BuildContext c) => Scaffold(backgroundColor: green, appBar: AppBar(title: const Text('السبحة الإلكترونية'), flexibleSpace: header),
-    body: Center(child: SingleChildScrollView(child: Column(children: [
-      Text('مجموع التسبيحات: $total', style: const TextStyle(color: Colors.white)),
-      const SizedBox(height: 24),
-      SizedBox.square(dimension: 200, child: Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: Beads(n == 0 ? 0 : (n - 1) % 33 + 1)),
-        Center(child: Text('$n', style: const TextStyle(color: gold, fontSize: 56))),
+  Widget build(BuildContext c) => Scaffold(backgroundColor: const Color(0xFF0C3B28), appBar: bar('السبحة الإلكترونية'),
+    body: ListView(padding: const EdgeInsets.all(12), children: [
+      panel(Row(children: [
+        const Icon(Icons.track_changes, color: gold, size: 34),
+        const SizedBox(width: 12),
+        Expanded(child: Text('مجموع التسبيحات: $total', style: const TextStyle(color: Colors.white, fontSize: 17))),
       ])),
-      Text(word, style: const TextStyle(color: gold, fontSize: 28, height: 3)),
-      FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, minimumSize: const Size(240, 60)),
-        onPressed: () { HapticFeedback.lightImpact(); setState(() { n++; total++; }); p.setInt('total', total); },
-        child: const Text('اضغط للتسبيح')),
-      TextButton(onPressed: () => setState(() => n = 0), child: const Text('إعادة ضبط', style: TextStyle(color: Colors.white))),
-      Wrap(spacing: 8, children: [for (final w in ['سبحان الله', 'الحمد لله', 'الله أكبر', 'أستغفر الله', 'سبحان الله وبحمده', 'لا إله إلا الله'])
-        ChoiceChip(label: Text(w), selected: word == w, onSelected: (_) => setState(() { word = w; n = 0; }))]),
-    ]))));
+      const SizedBox(height: 16),
+      Center(child: SizedBox.square(dimension: 240, child: Stack(fit: StackFit.expand, children: [
+        CustomPaint(painter: Beads(n == 0 ? 0 : (n - 1) % 33 + 1)),
+        Container(margin: const EdgeInsets.all(24), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold, width: 3)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('الدورة: ${n ~/ 100 + 1}', style: const TextStyle(color: Colors.white70)),
+            Text('$n', style: const TextStyle(color: gold, fontSize: 58, fontWeight: FontWeight.bold)),
+            Text('${n % 100} / 100', textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white70)),
+          ])),
+      ]))),
+      Text(word, textAlign: TextAlign.center, style: const TextStyle(color: gold, fontSize: 28, height: 2.6)),
+      Center(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: green, minimumSize: const Size(250, 66)),
+          onPressed: tap, icon: const Icon(Icons.touch_app), label: const Text('اضغط للتسبيح', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))),
+      const SizedBox(height: 12),
+      Row(children: [
+        outline(Icons.refresh, 'إعادة ضبط', () => setState(() => n = 0)),
+        outline(Icons.vibration, shake ? 'الاهتزاز يعمل' : 'الاهتزاز متوقف', () => setState(() => shake = !shake)),
+      ]),
+      SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+        for (final w in ['سبحان الله وبحمده', 'سبحان الله', 'الحمد لله', 'الله أكبر', 'أستغفر الله', 'لا إله إلا الله'])
+          Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: Text(w), selected: word == w, selectedColor: gold, onSelected: (_) => setState(() { word = w; n = 0; })))])),
+    ]));
 }
 
 class Beads extends CustomPainter {
