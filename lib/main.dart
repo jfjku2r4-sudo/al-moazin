@@ -120,9 +120,27 @@ List<DateTime> times(DateTime day) {
   return [for (var i = 0; i < 6; i++) l[i].add(Duration(minutes: (p.getInt('off$i') ?? 0) + ((p.getBool('dst') ?? false) ? 60 : 0)))];
 }
 
+const native = MethodChannel('adhan');
+
+Future<void> askOverlay(BuildContext c) async {
+  if (await native.invokeMethod<bool>('allowed') ?? false) {
+    if (c.mounted) toast(c, 'الإذن مفعّل بالفعل');
+    return;
+  }
+  if (!c.mounted) return;
+  await showDialog(context: c, builder: (d) => AlertDialog(
+    title: const Text('ظهور الأذان فوق التطبيقات'),
+    content: const Text('ليظهر فيديو الأذان وأنت تستخدم تطبيقاً آخر، فعّل للمؤذن «الظهور فوق التطبيقات الأخرى» من الصفحة التالية.'),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(d), child: const Text('لاحقاً')),
+      FilledButton(onPressed: () { Navigator.pop(d); native.invokeMethod('ask'); }, child: const Text('فتح الإعدادات')),
+    ]));
+}
+
 Future<void> schedule() async {
   try {
     final now = DateTime.now();
+    await native.invokeMethod('clear');
     for (final x in await Alarm.getAlarms()) {
       if (x.dateTime.isAfter(now)) await Alarm.stop(x.id);
     }
@@ -137,6 +155,7 @@ Future<void> schedule() async {
             loopAudio: false, androidStopAlarmOnTermination: false, volumeSettings: const VolumeSettings.fixed(),
             notificationSettings: NotificationSettings(title: 'المؤذن', body: 'باقي 15 دقيقة على ${names[i]}', stopButton: 'إيقاف')));
         }
+        await native.invokeMethod('at', {'id': d * 10 + i + 1, 'time': t[i].millisecondsSinceEpoch + 1500});
         await Alarm.set(alarmSettings: AlarmSettings(
           id: d * 10 + i + 1, dateTime: t[i], assetAudioPath: soundOf(i),
           loopAudio: false, vibrate: true, androidFullScreenIntent: true,
@@ -252,6 +271,10 @@ class _Shell extends State<Shell> {
     if (old != null && old != version && mounted) {
       await showDialog(context: context, builder: (_) => const AlertDialog(
           title: Text('تم التحديث'), content: Text('أنت الآن على الإصدار $version')));
+    }
+    if (p.getBool('askedOverlay') != true && mounted) {
+      await p.setBool('askedOverlay', true);
+      if (mounted) await askOverlay(context);
     }
     if (mounted) checkUpdate(context);
   }
@@ -1234,6 +1257,7 @@ class Settings extends StatelessWidget {
       row(Icons.location_on_outlined, 'الموقع', (p.getBool('gps') ?? false) ? 'تلقائي (GPS)' : '$city، $country', () => open(c, const Adjust())),
       row(Icons.explore_outlined, 'القبلة', 'البوصلة', () => open(c, const Compass())),
       row(Icons.calendar_month, 'التقويم', 'هجري وميلادي', () => open(c, const Calendar())),
+      row(Icons.layers, 'ظهور الأذان فوق التطبيقات', 'إذن مطلوب لظهور الفيديو', () => askOverlay(c)),
       SwitchListTile(title: const Text('تنبيهات الأذان'), value: p.getBool('notify') ?? true, onChanged: (v) => save('notify', v)),
       SwitchListTile(title: const Text('التذكير قبل الأذان'), subtitle: const Text('15 دقيقة قبل الصلاة'), value: p.getBool('pre') ?? false, onChanged: (v) => save('pre', v)),
     ])),
